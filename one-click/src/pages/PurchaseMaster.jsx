@@ -57,7 +57,9 @@ const newItem = () => ({
 
 export default function PurchaseMaster() {
   const [form, setForm] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.form ? { ...EMPTY_FORM, ...d.form } : EMPTY_FORM; });
-  const [items, setItems] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.items?.length ? d.items : [newItem()]; });
+  const [items, setItems] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.items?.length ? d.items : []; });
+  const [draftItem, setDraftItem] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.draftItem ? { ...newItem(), ...d.draftItem } : newItem(); });
+  const [editingIndex, setEditingIndex] = useState(null);
   const [hasDraft] = useState(() => { const d = readDraft(DRAFT_KEY); return !!(d?.form && Object.values(d.form).some(v => v !== '' && v !== null)); });
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -67,9 +69,10 @@ export default function PurchaseMaster() {
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState('');
   const [viewId, setViewId] = useState('');
-  const barcodeRefs = useRef([]);
-  const productRefs = useRef([]);
-  const imeiRefs = useRef([]);
+  const barcodeRef = useRef(null);
+  const productRef = useRef(null);
+  const imeiRef = useRef(null);
+  const itemFormRef = useRef(null);
 
   const today = new Date().toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
@@ -106,107 +109,142 @@ export default function PurchaseMaster() {
   useEffect(() => {
     if (!selected) {
       const hasData = Object.keys(EMPTY_FORM).some(k => form[k] !== EMPTY_FORM[k])
-        || items.some(it => it.productName || it.purchaseRate);
-      hasData ? saveDraft(DRAFT_KEY, { form, items }) : clearDraft(DRAFT_KEY);
+        || items.length > 0
+        || draftItem.productName || draftItem.purchaseRate;
+      hasData ? saveDraft(DRAFT_KEY, { form, items, draftItem }) : clearDraft(DRAFT_KEY);
     }
-  }, [form, items, selected]); // eslint-disable-line
+  }, [form, items, draftItem, selected]); // eslint-disable-line
 
   const handleChange = (e) => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
 
-  const handleItemChange = (idx, field, value) => {              // ######################################################################################
-    setItems(prev => prev.map((item, i) => {
-      if (i !== idx) return item;
-      const updated = { ...item, [field]: value };
+  // Pure calculator: given an item object and the field that changed, returns
+  // a fully recomputed item (amount, discounts, taxes, profit, etc).
+  const computeItem = (item, field, value) => {
+    const updated = { ...item, [field]: value };
 
-      if (field === "productName") {
-        const selectedProduct = products.find(
-          p => p.productName === value);
-        if (selectedProduct) {
-          updated.hsnCode = selectedProduct.hsnCode || "";
-          updated.productCategory = selectedProduct.productCategory || "";
-          updated.productId = String(selectedProduct.id);
-        } else {
-          updated.productId = "";
-        }
+    if (field === "productName") {
+      const selectedProduct = products.find(p => p.productName === value);
+      if (selectedProduct) {
+        updated.hsnCode = selectedProduct.hsnCode || "";
+        updated.productCategory = selectedProduct.productCategory || "";
+        updated.productId = String(selectedProduct.id);
+      } else {
+        // Typed value doesn't match any known product (free-text entry) —
+        // clear productId so we don't accidentally keep a stale link
+        // from a previously selected product.
+        updated.productId = "";
       }
-      // Recompute base amount from qty × rate
-      const qty = Number(updated.qty) || 0;
-      const rate = Number(updated.purchaseRate) || 0;
-      const amount = qty * rate;
-      updated.amount = String(amount);
+    }
+    // Recompute base amount from qty × rate
+    const qty = Number(updated.qty) || 0;
+    const rate = Number(updated.purchaseRate) || 0;
+    const amount = qty * rate;
+    updated.amount = String(amount);
 
-      // Discount bidirectional
-      if (field === 'discountPercent') {
-        const pct = Number(value) || 0;
-        updated.discountAmount = amount > 0 ? String(((amount * pct) / 100).toFixed(2)) : '0';
+    // Discount bidirectional
+    if (field === 'discountPercent') {
+      const pct = Number(value) || 0;
+      updated.discountAmount = amount > 0 ? String(((amount * pct) / 100).toFixed(2)) : '0';
 
-        //single unit
-        updated.discountAmountsing = rate > 0 ? String(((rate * pct) / 100).toFixed(2)) : '0';
-
-
-      } else if (field === 'discountAmount') {
-        const discAmt = Number(value) || 0;
-        updated.discountPercent = amount > 0 ? String(((discAmt / amount) * 100).toFixed(2)) : '0';
-        updated.discountAmountsing = rate > 0 ? String(((rate * (Number(updated.discountPercent) || 0)) / 100).toFixed(2)) : '0';
-
-      } else if (field === 'discountAmountsing') {
-        // Per-unit discount edited directly — back-compute percent, then
-        // resync the total discount amount so header totals stay correct.
-        const discAmtSing = Number(value) || 0;
-        updated.discountPercent = rate > 0 ? String(((discAmtSing / rate) * 100).toFixed(2)) : '0';
-        updated.discountAmount = amount > 0 ? String(((amount * (Number(updated.discountPercent) || 0)) / 100).toFixed(2)) : '0';
-
-      } else if (field === 'qty' || field === 'purchaseRate') {
-        // Recalc discount rupee amount from current percent when qty/rate changes
-        const pct = Number(updated.discountPercent) || 0;
-        updated.discountAmount = String(((amount * pct) / 100).toFixed(2));
-      }
-      // Auto-compute CGST, SGST, IGST (read-only)
-      const taxable = Math.max(0, amount - (Number(updated.discountAmount) || 0));
-      updated.cgstAmount = String(((taxable * (Number(updated.cgstPercent) || 0)) / 100).toFixed(2));
-      updated.sgstAmount = String(((taxable * (Number(updated.sgstPercent) || 0)) / 100).toFixed(2));
-      updated.igstAmount = String(((taxable * (Number(updated.igstPercent) || 0)) / 100).toFixed(2));
-
-      // Auto-compute CGST, SGST, IGST (read-only) FOR THE SINGLE CGST SGST IGST AMOUNT
-      const singletaxable = Math.max(0, rate - (Number(updated.discountAmountsing) || 0));
-      updated.cgstAmountsig = String(((singletaxable * (Number(updated.cgstPercent) || 0)) / 100).toFixed(2));
-      updated.sgstAmountsig = String(((singletaxable * (Number(updated.sgstPercent) || 0)) / 100).toFixed(2));
-      updated.igstAmountsig = String(((singletaxable * (Number(updated.igstPercent) || 0)) / 100).toFixed(2));
-
-      const purchaseratewithtax =
-        (Number(updated.purchaseRate) || 0)
-        - (Number(updated.discountAmountsing) || 0)
-        + (Number(updated.cgstAmountsig) || 0)
-        + (Number(updated.sgstAmountsig) || 0)
-        + (Number(updated.igstAmountsig) || 0);
-
-      updated.purchaseRateInclTax = purchaseratewithtax.toFixed(2);
-      updated.dpAmount = purchaseratewithtax.toFixed(2);
-
-      const purchaseratewithtaxa = Number(updated.purchaseRateInclTax) || 0;
-      const sellingprice = Number(updated.salePrice) || 0;
-
-      console.log(field, value);
-      console.log(updated);
-
-      updated.profitAmount = (sellingprice - purchaseratewithtaxa).toFixed(2);
-
-      updated.profitPercent = purchaseratewithtaxa > 0
-        ? (((sellingprice - purchaseratewithtaxa) / purchaseratewithtaxa) * 100).toFixed(2)
-        : "0.00";
-
-      updated.salesGstPercent = (Number(updated.cgstPercent || 0))
-        + (Number(updated.sgstPercent || 0))
-        + (Number(updated.igstPercent || 0));
+      //single unit
+      updated.discountAmountsing = rate > 0 ? String(((rate * pct) / 100).toFixed(2)) : '0';
 
 
+    } else if (field === 'discountAmount') {
+      const discAmt = Number(value) || 0;
+      updated.discountPercent = amount > 0 ? String(((discAmt / amount) * 100).toFixed(2)) : '0';
+      updated.discountAmountsing = rate > 0 ? String(((rate * (Number(updated.discountPercent) || 0)) / 100).toFixed(2)) : '0';
 
-      return updated;
-    }));
+    } else if (field === 'discountAmountsing') {
+      // Per-unit discount edited directly — back-compute percent, then
+      // resync the total discount amount so header totals stay correct.
+      const discAmtSing = Number(value) || 0;
+      updated.discountPercent = rate > 0 ? String(((discAmtSing / rate) * 100).toFixed(2)) : '0';
+      updated.discountAmount = amount > 0 ? String(((amount * (Number(updated.discountPercent) || 0)) / 100).toFixed(2)) : '0';
+
+    } else if (field === 'qty' || field === 'purchaseRate') {
+      // Recalc discount rupee amount from current percent when qty/rate changes
+      const pct = Number(updated.discountPercent) || 0;
+      updated.discountAmount = String(((amount * pct) / 100).toFixed(2));
+    }
+    // Auto-compute CGST, SGST, IGST (read-only)
+    const taxable = Math.max(0, amount - (Number(updated.discountAmount) || 0));
+    updated.cgstAmount = String(((taxable * (Number(updated.cgstPercent) || 0)) / 100).toFixed(2));
+    updated.sgstAmount = String(((taxable * (Number(updated.sgstPercent) || 0)) / 100).toFixed(2));
+    updated.igstAmount = String(((taxable * (Number(updated.igstPercent) || 0)) / 100).toFixed(2));
+
+    // Auto-compute CGST, SGST, IGST (read-only) FOR THE SINGLE CGST SGST IGST AMOUNT
+    const singletaxable = Math.max(0, rate - (Number(updated.discountAmountsing) || 0));
+    updated.cgstAmountsig = String(((singletaxable * (Number(updated.cgstPercent) || 0)) / 100).toFixed(2));
+    updated.sgstAmountsig = String(((singletaxable * (Number(updated.sgstPercent) || 0)) / 100).toFixed(2));
+    updated.igstAmountsig = String(((singletaxable * (Number(updated.igstPercent) || 0)) / 100).toFixed(2));
+
+    const purchaseratewithtax =
+      (Number(updated.purchaseRate) || 0)
+      - (Number(updated.discountAmountsing) || 0)
+      + (Number(updated.cgstAmountsig) || 0)
+      + (Number(updated.sgstAmountsig) || 0)
+      + (Number(updated.igstAmountsig) || 0);
+
+    updated.purchaseRateInclTax = purchaseratewithtax.toFixed(2);
+    updated.dpAmount = purchaseratewithtax.toFixed(2);
+
+    const purchaseratewithtaxa = Number(updated.purchaseRateInclTax) || 0;
+    const sellingprice = Number(updated.salePrice) || 0;
+
+    updated.profitAmount = (sellingprice - purchaseratewithtaxa).toFixed(2);
+
+    updated.profitPercent = purchaseratewithtaxa > 0
+      ? (((sellingprice - purchaseratewithtaxa) / purchaseratewithtaxa) * 100).toFixed(2)
+      : "0.00";
+
+    updated.salesGstPercent = (Number(updated.cgstPercent || 0))
+      + (Number(updated.sgstPercent || 0))
+      + (Number(updated.igstPercent || 0));
+
+    return updated;
   };
-// #########################################################################################################################################
-  const addItem = () => setItems(prev => [...prev, newItem()]);
-  const removeItem = (idx) => setItems(prev => prev.filter((_, i) => i !== idx));
+
+  // Updates the single draft item form (the only entry form shown on screen)
+  const handleDraftChange = (field, value) => {
+    setDraftItem(prev => computeItem(prev, field, value));
+  };
+
+  // "+ ADD ITEM" — pushes the current draft into the Item List table (or
+  // updates the item being edited), then clears the form for the next entry.
+  const handleAddItem = () => {
+    if (!draftItem.productName.trim()) return showToast('error', 'Enter a product name');
+    if (!draftItem.purchaseRate) return showToast('error', 'Enter a purchase rate');
+
+    if (editingIndex !== null) {
+      setItems(prev => prev.map((it, i) => (i === editingIndex ? draftItem : it)));
+      setEditingIndex(null);
+      showToast('success', 'Item updated in list');
+    } else {
+      setItems(prev => [...prev, draftItem]);
+      showToast('success', 'Item added to list');
+    }
+    setDraftItem(newItem());
+    productRef.current?.focus();
+  };
+
+  // Loads a row from the Item List table back into the draft form for editing
+  const editItem = (idx) => {
+    setDraftItem(items[idx]);
+    setEditingIndex(idx);
+    itemFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    productRef.current?.focus();
+  };
+
+  const cancelEdit = () => {
+    setEditingIndex(null);
+    setDraftItem(newItem());
+  };
+
+  const removeItem = (idx) => {
+    setItems(prev => prev.filter((_, i) => i !== idx));
+    if (editingIndex === idx) cancelEdit();
+  };
 
   // Derived totals — all auto-computed from items
 
@@ -269,14 +307,18 @@ export default function PurchaseMaster() {
         amount: String(it.amount || 0),
       })));
     } else {
-      setItems([newItem()]);
+      setItems([]);
     }
+    setDraftItem(newItem());
+    setEditingIndex(null);
   };
 
   const handleClear = () => {
     clearDraft(DRAFT_KEY);
     setForm(EMPTY_FORM);
-    setItems([newItem()]);
+    setItems([]);
+    setDraftItem(newItem());
+    setEditingIndex(null);
     setSelected(null);
     setViewId('');
   };
@@ -284,6 +326,7 @@ export default function PurchaseMaster() {
   const handleCreate = async () => {
     if (!form.invoiceNo.trim()) return showToast('error', 'Invoice No is required');
     if (!form.supplierId) return showToast('error', 'Supplier is required');
+    if (items.length === 0) return showToast('error', 'Add at least one item to the list');
     if (items.some(it => !it.productName.trim() || !it.purchaseRate))
       return showToast('error', 'Fill Product Name and Rate for every item');
 
@@ -346,6 +389,7 @@ export default function PurchaseMaster() {
 
   const handleSave = async () => {
     if (!selected) return showToast('error', 'Select a purchase to update');
+    if (items.length === 0) return showToast('error', 'Add at least one item to the list');
     if (items.some(it => !it.productName.trim() || !it.purchaseRate))
       return showToast('error', 'Fill Product Name and Rate for every item');
 
@@ -512,6 +556,7 @@ export default function PurchaseMaster() {
         </div>
 
         {/* ── Purchase Items (card layout) ──────── */}
+        {/* ── Purchase Items (single reusable entry form) ── */}
         <div className="ms-table-card mt-16">
           <div className="ms-table-header">
             <span className="ms-table-title">
@@ -522,276 +567,353 @@ export default function PurchaseMaster() {
                 Total: ₹{grossAmount.toLocaleString('en-IN')}
               </span>
             </span>
-            <button className="ms-btn ms-btn-add pm-add-item-btn" onClick={addItem}>+ ADD ITEM</button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {editingIndex !== null && (
+                <button className="ms-btn ms-btn-clear" onClick={cancelEdit}>CANCEL EDIT</button>
+              )}
+              <button className="ms-btn ms-btn-add pm-add-item-btn" onClick={handleAddItem}>
+                {editingIndex !== null ? '✓ UPDATE ITEM' : '+ ADD ITEM'}
+              </button>
+            </div>
           </div>
 
-          <div className="pm-items-list">
-            {items.map((item, idx) => (
-              <div key={idx} className="pm-item-card">
+          <div className="pm-items-list" ref={itemFormRef}>
+            <div className="pm-item-card">
 
-                {/* Card header */}
-                <div className="pm-item-card-header">
-                  <span className="pm-item-card-title">Item #{idx + 1}</span>
-                  <div className="pm-item-card-amount">
-                    Amount: <strong>₹{Number(item.amount).toLocaleString('en-IN')}</strong>
-                  </div>
-                  {items.length > 1 && (
-                    <button className="pm-remove-btn" onClick={() => removeItem(idx)} title="Remove item">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                      </svg>
-                    </button>
-                  )}
+              {/* Card header */}
+              <div className="pm-item-card-header">
+                <span className="pm-item-card-title">
+                  {editingIndex !== null ? `Editing Item #${editingIndex + 1}` : 'New Item'}
+                </span>
+                <div className="pm-item-card-amount">
+                  Amount: <strong>₹{Number(draftItem.amount).toLocaleString('en-IN')}</strong>
                 </div>
+              </div>
 
-                {/* Row 1: Company + Barcode */}
-                <div className="pm-item-row">
-                  <div className="pm-item-field pm-field-xs">
-                    <label className="pm-item-label">COMPANY</label>
-                    <select className="ms-select m-0" value={item.company}
-                      onChange={e => handleItemChange(idx, 'company', e.target.value)}>
-                      <option value="Single">Single</option>
-                      <option value="Multiple">Multiple</option>
-                    </select>
-                  </div>
-                  <div className="pm-item-field pm-field-grow">
-                    <label className="pm-item-label">COMPANY BARCODE</label>
-                    <div className="pm-scan-wrap">
-                      <input className="ms-input m-0"
-                        ref={el => { barcodeRefs.current[idx] = el; }}
-                        value={item.barcode}
-                        onChange={e => handleItemChange(idx, 'barcode', e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            console.log("Barcode:", e.target.value);
-
-                            // move curser to product filed
-                            productRefs.current[idx]?.focus();
-                          }
-                        }}
-                        placeholder="Scan or enter barcode..." />
-
-                      <button className="pm-scan-btn" title="Click then scan"
-                        onClick={() => {
-                          barcodeRefs.current[idx]?.focus();
-                          barcodeRefs.current[idx]?.select();
-                        }}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="3" y="3" width="18" height="18" rx="2" />
-                          <line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
-                          <line x1="3" y1="9" x2="21" y2="9" />
-                        </svg>
-                        SCAN
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="pm-item-field pm-field-grow">
-                    <label className="pm-item-label">PRODUCT *</label>
-                    <input className="ms-input m-0"
-                      ref={el => { productRefs.current[idx] = el; }}
-                      value={item.productName}
-                      onChange={e => handleItemChange(idx, 'productName', e.target.value)}
-                      placeholder="Search or enter product name..."
-                      list={`pn-${idx}`} />
-                    <datalist id={`pn-${idx}`}>
-                      {products.map(p => <option key={p.id} value={p.productName} />)}
-                    </datalist>
-                  </div>
-
-                  <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">HSN CODE</label>
-                    <input className="ms-input m-0"
-                      value={item.hsnCode}
-                      onChange={e => handleItemChange(idx, 'hsnCode', e.target.value)}
-                      placeholder="e.g. 8517" />
-                  </div>
-
-                  <div className="pm-item-field pm-field-grow">
-                    <label className="pm-item-label">PRODUCT CATEGORY</label>
-                    <input className="ms-input m-0"
-                      value={item.productCategory}
-                      onChange={e => handleItemChange(idx, 'productCategory', e.target.value)}
-                      placeholder="Product Category"
-                    />
-                  </div>
+              {/* Row 1: Company + Barcode */}
+              <div className="pm-item-row">
+                <div className="pm-item-field pm-field-xs">
+                  <label className="pm-item-label">COMPANY</label>
+                  <select className="ms-select m-0" value={draftItem.company}
+                    onChange={e => handleDraftChange('company', e.target.value)}>
+                    <option value="Single">Single</option>
+                    <option value="Multiple">Multiple</option>
+                  </select>
                 </div>
-
-
-                {/* Row 3: Brand + Model + color + QTY*/}
-                <div className="pm-item-row">
-                  <div className="pm-item-field pm-field-md">
-                    <label className="pm-item-label">BRAND</label>
+                <div className="pm-item-field pm-field-grow">
+                  <label className="pm-item-label">COMPANY BARCODE</label>
+                  <div className="pm-scan-wrap">
                     <input className="ms-input m-0"
-                      value={item.brand}
-                      onChange={e => handleItemChange(idx, 'brand', e.target.value)}
-                      placeholder="Brand..." />
-                  </div>
-                  <div className="pm-item-field pm-field-md">
-                    <label className="pm-item-label">MODEL</label>
-                    <input className="ms-input m-0"
-                      value={item.model}
-                      onChange={e => handleItemChange(idx, 'model', e.target.value)}
-                      placeholder="Model / Storage..." />
-                  </div>
-                  <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">COLOR</label>
-                    <input className="ms-input m-0"
-                      value={item.color}
-                      onChange={e => handleItemChange(idx, 'color', e.target.value)}
-                      placeholder="Color..." />
-                  </div>
-                  <div className="pm-item-field pm-field-xs">
-                    <label className="pm-item-label">QTY</label>
-                    <input className="ms-input m-0" type="number" min="1"
-                      value={item.qty}
-                      onChange={e => handleItemChange(idx, 'qty', e.target.value)} />
-                  </div>
-                </div>
+                      ref={barcodeRef}
+                      value={draftItem.barcode}
+                      onChange={e => handleDraftChange('barcode', e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          console.log("Barcode:", e.target.value);
 
-                {/* Row 4: Qty + Purchase Rate + DIC + CGST + SGST + IGST*/}
-                <div className="pm-item-row">
-
-                  <div className="pm-item-field pm-field-md">
-                    <label className="pm-item-label">PURCHASE RATE (NOT INCL. TAX ₹)</label>
-                    <input className="ms-input m-0 pm-rate-input" type="number"
-                      value={item.purchaseRate}
-                      onChange={e => handleItemChange(idx, 'purchaseRate', e.target.value)}
-                      placeholder="0.00" />
-                  </div>
-                  <div className="pm-item-field pm-field-xs">
-                    <label className="pm-item-label">DISC %</label>
-                    <input className="ms-input m-0" type="number" min="0" max="100"
-                      value={item.discountPercent}
-                      onChange={e => handleItemChange(idx, 'discountPercent', e.target.value)} />
-                  </div>
-                  <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">DISC AMOUNT ₹</label>
-                    <input className="ms-input m-0" type="number" min="0"
-                      value={item.discountAmountsing}
-                      onChange={e => handleItemChange(idx, 'discountAmountsing', e.target.value)} />
-                  </div>
-
-                  <div className="pm-item-field pm-field-xs">
-                    <label className="pm-item-label">CGST %</label>
-                    <input className="ms-input m-0" type="number" min="0"
-                      value={item.cgstPercent}
-                      onChange={e => handleItemChange(idx, 'cgstPercent', e.target.value)} />
-                  </div>
-                  <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">CGST AMOUNT ₹ </label>
-                    <input className="ms-input m-0 ms-input-disabled" type="text"
-                      value={fmt(item.cgstAmountsig)} readOnly />
-                  </div>
-                  <div className="pm-item-field pm-field-xs">
-                    <label className="pm-item-label">SGST %</label>
-                    <input className="ms-input m-0" type="number" min="0"
-                      value={item.sgstPercent}
-                      onChange={e => handleItemChange(idx, 'sgstPercent', e.target.value)} />
-                  </div>
-                  <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">SGST AMOUNT ₹ </label>
-                    <input className="ms-input m-0 ms-input-disabled" type="text"
-                      value={fmt(item.sgstAmountsig)} readOnly />
-                  </div>
-                  <div className="pm-item-field pm-field-xs">
-                    <label className="pm-item-label">IGST %</label>
-                    <input className="ms-input m-0" type="number" min="0"
-                      value={item.igstPercent}
-                      onChange={e => handleItemChange(idx, 'igstPercent', e.target.value)} />
-                  </div>
-                  <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">IGST AMOUNT ₹</label>
-                    <input className="ms-input m-0 ms-input-disabled" type="text"
-                      value={fmt(item.igstAmountsig)} readOnly />
-                  </div>
-
-
-                </div>
-
-                {/* Row 5: Discount + CGST + SGST */}
-                <div className="pm-item-row">
-                </div>
-                {/* Row 6: PURCHASERATEWITH TAX + DP + Sale Price + Sales GST + saleprfit percent */}
-                <div className="pm-item-row">
-                  <div className="pm-item-field pm-field-md">
-                    <label className="pm-item-label">PURCHASE RATE (INCL. TAX ₹)</label>
-                    <div className="pm-amount-value pm-val-net">{fmt(item.purchaseRateInclTax)} </div>
-
-                  </div>
-                  <div className="pm-item-field pm-field-md">
-                    <label className="pm-item-label">DP AMOUNT ₹</label>
-                    <div className="pm-amount-value pm-val-net">{fmt(item.purchaseRateInclTax)} </div>
-                  </div>
-                  <div className="pm-item-field pm-field-md">
-                    <label className="pm-item-label">SALE PRICE (INCL. TAX ₹)</label>
-                    <input className="ms-input m-0 pm-sale-input" type="number"
-                      value={item.salePrice}
-                      onChange={e => handleItemChange(idx, 'salePrice', e.target.value)} />
-                  </div>
-                  <div className="pm-item-field pm-field-xs">
-                    <label className="pm-item-label">SALES GST %</label>
-                    <div className="ms-input m-0">{fmt(item.salesGstPercent) || 0.00}%
-                    </div>
-                  </div>
-
-                  <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">PROFIT %</label>
-                    <div className="ms-input m-0">{fmt(item.profitPercent) || "0.00"}%
-                    </div>
-                  </div>
-
-                  <div className="pm-item-field pm-field-md">
-                    <label className="pm-item-label">PROFIT AMOUNT ₹</label>
-                    <div className="ms-input m-0">{fmt(item.profitAmount) || 0.0}
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* Row 7: IMEI / Serial No */}
-                <div className="pm-item-row">
-                  <div className="pm-item-field pm-field-grow">
-                    <label className="pm-item-label">SELECT TYPE</label>
-                    <div className="pm-scan-wrap">
-                      <select
-                        className="ms-select"
-                        value={item.trackingType}
-                        onChange={(e) => handleItemChange(idx, "trackingType", e.target.value)}
-                      >
-                        <option value="IMEI">IMEI</option>
-                        <option value="SERIAL">SERIAL NUMBER</option>
-                        <option value="NONE">NONE</option>
-                      </select>
-
-                      <input className="ms-input m-0"
-                        ref={el => { imeiRefs.current[idx] = el; }}
-                        value={item.trackingNumber}
-                        onChange={e => handleItemChange(idx, 'trackingNumber', e.target.value)}
-                        placeholder={
-                          item.trackingType === "IMEI"
-                            ? "Scan or enter IMEI..."
-                            : item.trackingType === "SERIAL"
-                              ? "Scan or enter Serial Number..."
-                              : "No Tracking Required"
+                          // move curser to product filed
+                          productRef.current?.focus();
                         }
-                        disabled={item.trackingType === "NONE"} />
+                      }}
+                      placeholder="Scan or enter barcode..." />
 
-                      <button className="pm-scan-btn" title="Click then Scan"
-                        onClick={() => imeiRefs.current[idx]?.focus()}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="3" y="3" width="18" height="18" rx="2" />
-                          <line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
-                          <line x1="3" y1="9" x2="21" y2="9" />
-                        </svg>
-                        SCAN
-                      </button>
-                    </div>
+                    <button className="pm-scan-btn" title="Click then scan"
+                      onClick={() => {
+                        barcodeRef.current?.focus();
+                        barcodeRef.current?.select();
+                      }}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
+                        <line x1="3" y1="9" x2="21" y2="9" />
+                      </svg>
+                      SCAN
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pm-item-field pm-field-grow">
+                  <label className="pm-item-label">PRODUCT *</label>
+                  <input className="ms-input m-0"
+                    ref={productRef}
+                    value={draftItem.productName}
+                    onChange={e => handleDraftChange('productName', e.target.value)}
+                    placeholder="Search or enter product name..."
+                    list="pn-draft" />
+                  <datalist id="pn-draft">
+                    {products.map(p => <option key={p.id} value={p.productName} />)}
+                  </datalist>
+                </div>
+
+                <div className="pm-item-field pm-field-sm">
+                  <label className="pm-item-label">HSN CODE</label>
+                  <input className="ms-input m-0"
+                    value={draftItem.hsnCode}
+                    onChange={e => handleDraftChange('hsnCode', e.target.value)}
+                    placeholder="e.g. 8517" />
+                </div>
+
+                <div className="pm-item-field pm-field-grow">
+                  <label className="pm-item-label">PRODUCT CATEGORY</label>
+                  <input className="ms-input m-0"
+                    value={draftItem.productCategory}
+                    onChange={e => handleDraftChange('productCategory', e.target.value)}
+                    placeholder="Product Category"
+                  />
+                </div>
+              </div>
+
+
+              {/* Row 3: Brand + Model + color + QTY*/}
+              <div className="pm-item-row">
+                <div className="pm-item-field pm-field-md">
+                  <label className="pm-item-label">BRAND</label>
+                  <input className="ms-input m-0"
+                    value={draftItem.brand}
+                    onChange={e => handleDraftChange('brand', e.target.value)}
+                    placeholder="Brand..." />
+                </div>
+                <div className="pm-item-field pm-field-md">
+                  <label className="pm-item-label">MODEL</label>
+                  <input className="ms-input m-0"
+                    value={draftItem.model}
+                    onChange={e => handleDraftChange('model', e.target.value)}
+                    placeholder="Model / Storage..." />
+                </div>
+                <div className="pm-item-field pm-field-sm">
+                  <label className="pm-item-label">COLOR</label>
+                  <input className="ms-input m-0"
+                    value={draftItem.color}
+                    onChange={e => handleDraftChange('color', e.target.value)}
+                    placeholder="Color..." />
+                </div>
+                <div className="pm-item-field pm-field-xs">
+                  <label className="pm-item-label">QTY</label>
+                  <input className="ms-input m-0" type="number" min="1"
+                    value={draftItem.qty}
+                    onChange={e => handleDraftChange('qty', e.target.value)} />
+                </div>
+              </div>
+
+              {/* Row 4: Qty + Purchase Rate + DIC + CGST + SGST + IGST*/}
+              <div className="pm-item-row">
+
+                <div className="pm-item-field pm-field-md">
+                  <label className="pm-item-label">PURCHASE RATE (NOT INCL. TAX ₹)</label>
+                  <input className="ms-input m-0 pm-rate-input" type="number"
+                    value={draftItem.purchaseRate}
+                    onChange={e => handleDraftChange('purchaseRate', e.target.value)}
+                    placeholder="0.00" />
+                </div>
+                <div className="pm-item-field pm-field-xs">
+                  <label className="pm-item-label">DISC %</label>
+                  <input className="ms-input m-0" type="number" min="0" max="100"
+                    value={draftItem.discountPercent}
+                    onChange={e => handleDraftChange('discountPercent', e.target.value)} />
+                </div>
+                <div className="pm-item-field pm-field-sm">
+                  <label className="pm-item-label">DISC AMOUNT ₹</label>
+                  <input className="ms-input m-0" type="number" min="0"
+                    value={draftItem.discountAmountsing}
+                    onChange={e => handleDraftChange('discountAmountsing', e.target.value)} />
+                </div>
+
+                <div className="pm-item-field pm-field-xs">
+                  <label className="pm-item-label">CGST %</label>
+                  <input className="ms-input m-0" type="number" min="0"
+                    value={draftItem.cgstPercent}
+                    onChange={e => handleDraftChange('cgstPercent', e.target.value)} />
+                </div>
+                <div className="pm-item-field pm-field-sm">
+                  <label className="pm-item-label">CGST AMOUNT ₹ </label>
+                  <input className="ms-input m-0 ms-input-disabled" type="text"
+                    value={fmt(draftItem.cgstAmountsig)} readOnly />
+                </div>
+                <div className="pm-item-field pm-field-xs">
+                  <label className="pm-item-label">SGST %</label>
+                  <input className="ms-input m-0" type="number" min="0"
+                    value={draftItem.sgstPercent}
+                    onChange={e => handleDraftChange('sgstPercent', e.target.value)} />
+                </div>
+                <div className="pm-item-field pm-field-sm">
+                  <label className="pm-item-label">SGST AMOUNT ₹ </label>
+                  <input className="ms-input m-0 ms-input-disabled" type="text"
+                    value={fmt(draftItem.sgstAmountsig)} readOnly />
+                </div>
+                <div className="pm-item-field pm-field-xs">
+                  <label className="pm-item-label">IGST %</label>
+                  <input className="ms-input m-0" type="number" min="0"
+                    value={draftItem.igstPercent}
+                    onChange={e => handleDraftChange('igstPercent', e.target.value)} />
+                </div>
+                <div className="pm-item-field pm-field-sm">
+                  <label className="pm-item-label">IGST AMOUNT ₹</label>
+                  <input className="ms-input m-0 ms-input-disabled" type="text"
+                    value={fmt(draftItem.igstAmountsig)} readOnly />
+                </div>
+
+
+              </div>
+
+              {/* Row 5: Discount + CGST + SGST */}
+              <div className="pm-item-row">
+              </div>
+              {/* Row 6: PURCHASERATEWITH TAX + DP + Sale Price + Sales GST + saleprfit percent */}
+              <div className="pm-item-row">
+                <div className="pm-item-field pm-field-md">
+                  <label className="pm-item-label">PURCHASE RATE (INCL. TAX ₹)</label>
+                  <div className="pm-amount-value pm-val-net">{fmt(draftItem.purchaseRateInclTax)} </div>
+
+                </div>
+                <div className="pm-item-field pm-field-md">
+                  <label className="pm-item-label">DP AMOUNT ₹</label>
+                  <div className="pm-amount-value pm-val-net">{fmt(draftItem.purchaseRateInclTax)} </div>
+                </div>
+                <div className="pm-item-field pm-field-md">
+                  <label className="pm-item-label">SALE PRICE (INCL. TAX ₹)</label>
+                  <input className="ms-input m-0 pm-sale-input" type="number"
+                    value={draftItem.salePrice}
+                    onChange={e => handleDraftChange('salePrice', e.target.value)} />
+                </div>
+                <div className="pm-item-field pm-field-xs">
+                  <label className="pm-item-label">SALES GST %</label>
+                  <div className="ms-input m-0">{fmt(draftItem.salesGstPercent) || 0.00}%
+                  </div>
+                </div>
+
+                <div className="pm-item-field pm-field-sm">
+                  <label className="pm-item-label">PROFIT %</label>
+                  <div className="ms-input m-0">{fmt(draftItem.profitPercent) || "0.00"}%
+                  </div>
+                </div>
+
+                <div className="pm-item-field pm-field-md">
+                  <label className="pm-item-label">PROFIT AMOUNT ₹</label>
+                  <div className="ms-input m-0">{fmt(draftItem.profitAmount) || 0.0}
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Row 7: IMEI / Serial No */}
+              <div className="pm-item-row">
+                <div className="pm-item-field pm-field-grow">
+                  <label className="pm-item-label">SELECT TYPE</label>
+                  <div className="pm-scan-wrap">
+                    <select
+                      className="ms-select"
+                      value={draftItem.trackingType}
+                      onChange={(e) => handleDraftChange("trackingType", e.target.value)}
+                    >
+                      <option value="IMEI">IMEI</option>
+                      <option value="SERIAL">SERIAL NUMBER</option>
+                      <option value="NONE">NONE</option>
+                    </select>
+
+                    <input className="ms-input m-0"
+                      ref={imeiRef}
+                      value={draftItem.trackingNumber}
+                      onChange={e => handleDraftChange('trackingNumber', e.target.value)}
+                      placeholder={
+                        draftItem.trackingType === "IMEI"
+                          ? "Scan or enter IMEI..."
+                          : draftItem.trackingType === "SERIAL"
+                            ? "Scan or enter Serial Number..."
+                            : "No Tracking Required"
+                      }
+                      disabled={draftItem.trackingType === "NONE"} />
+
+                    <button className="pm-scan-btn" title="Click then Scan"
+                      onClick={() => imeiRef.current?.focus()}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
+                        <line x1="3" y1="9" x2="21" y2="9" />
+                      </svg>
+                      SCAN
+                    </button>
                   </div>
                 </div>
               </div>
-            ))}
+            </div>
+          </div>
+        </div>
+
+
+        {/* ── Item List (compact summary table) ─── */}
+        <div className="ms-table-card mt-16">
+          <div className="ms-table-header">
+            <span className="ms-table-title">Item List ({items.length})</span>
+          </div>
+          <div className="ms-table-wrap">
+            <table className="ms-table">
+              <thead>
+                <tr>
+                  {['Sr.', 'Barcode / IMEI', 'Product Name', 'Model', 'Brand', 'Colour', 'Qty',
+                    'Purchase Rate', 'Discount (%)', 'Discount (₹)', 'CGST (₹)', 'SGST (₹)', 'IGST (₹)',
+                    'Sale Price', 'GST %', 'Amount (₹)', 'Action'].map(h => (
+                    <th key={h} className="ms-th">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {items.length === 0 ? (
+                  <tr><td colSpan={17} className="ms-empty">No items added</td></tr>
+                ) : items.map((item, idx) => (
+                  <tr key={idx} className="ms-tr">
+                    <td className="ms-td">{idx + 1}</td>
+                    <td className="ms-td">
+                      {item.trackingType !== 'NONE' && item.trackingNumber
+                        ? item.trackingNumber
+                        : (item.barcode || '—')}
+                    </td>
+                    <td className="ms-td">{item.productName || '—'}</td>
+                    <td className="ms-td">{item.model || '—'}</td>
+                    <td className="ms-td">{item.brand || '—'}</td>
+                    <td className="ms-td">{item.color || '—'}</td>
+                    <td className="ms-td pm-center">{item.qty || 0}</td>
+                    <td className="ms-td pm-amount">{fmt(item.purchaseRate || 0)}</td>
+                    <td className="ms-td pm-center">{item.discountPercent || 0}</td>
+                    <td className="ms-td pm-amount">{fmt(item.discountAmountsing || 0)}</td>
+                    <td className="ms-td pm-amount">{fmt(item.cgstAmountsig || 0)}</td>
+                    <td className="ms-td pm-amount">{fmt(item.sgstAmountsig || 0)}</td>
+                    <td className="ms-td pm-amount">{fmt(item.igstAmountsig || 0)}</td>
+                    <td className="ms-td pm-amount">{fmt(item.salePrice || 0)}</td>
+                    <td className="ms-td pm-center">{item.salesGstPercent || 0}%</td>
+                    <td className="ms-td pm-amount" style={{ fontWeight: 700 }}>{fmt(item.amount || 0)}</td>
+                    <td className="ms-td pm-center">
+                      <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+                        <button
+                          title="Edit item"
+                          onClick={() => editItem(idx)}
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                            width: 26, height: 26, padding: 0, borderRadius: 6,
+                            border: '1px solid #c7d2fe', background: '#eef2ff', color: '#4338ca',
+                            cursor: 'pointer',
+                          }}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+                        </button>
+                        <button
+                          title="Delete item"
+                          disabled={items.length <= 1}
+                          onClick={() => removeItem(idx)}
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                            width: 26, height: 26, padding: 0, borderRadius: 6,
+                            border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626',
+                            cursor: items.length <= 1 ? 'not-allowed' : 'pointer',
+                            opacity: items.length <= 1 ? 0.5 : 1,
+                          }}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 
