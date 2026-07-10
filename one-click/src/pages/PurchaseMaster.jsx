@@ -29,35 +29,47 @@ const newItem = () => ({
   color: '',
   qty: '1',
   purchaseRate: '',
+  productCategory: '',
   discountPercent: '0',
   discountAmount: '0',
+  discountAmountsing: '0',
   cgstPercent: '0',
   cgstAmount: '0',
   sgstPercent: '0',
   sgstAmount: '0',
+  // purcahseamountwithtax: '0',
+  purchaseRateInclTax: '0',
+  profitAmount: '0',
+  profitPercent: '0',
+  cgstAmountsig: '0',
+  sgstAmountsig: '0',
+  igstAmountsig: '0',
   igstPercent: '0',
   igstAmount: '0',
   dpAmount: '0',
   salePrice: '0',
   salesGstPercent: '0',
-  imeiNo: '',
+  // imeiNo: '',
+  trackingType: "IMEI",
+  trackingNumber: "",
   amount: '0',
 });
 
 export default function PurchaseMaster() {
-  const [form,      setForm]      = useState(() => { const d = readDraft(DRAFT_KEY); return d?.form ? { ...EMPTY_FORM, ...d.form } : EMPTY_FORM; });
-  const [items,     setItems]     = useState(() => { const d = readDraft(DRAFT_KEY); return d?.items?.length ? d.items : [newItem()]; });
-  const [hasDraft]               = useState(() => { const d = readDraft(DRAFT_KEY); return !!(d?.form && Object.values(d.form).some(v => v !== '' && v !== null)); });
+  const [form, setForm] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.form ? { ...EMPTY_FORM, ...d.form } : EMPTY_FORM; });
+  const [items, setItems] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.items?.length ? d.items : [newItem()]; });
+  const [hasDraft] = useState(() => { const d = readDraft(DRAFT_KEY); return !!(d?.form && Object.values(d.form).some(v => v !== '' && v !== null)); });
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
-  const [products,  setProducts]  = useState([]);
-  const [selected,  setSelected]  = useState(null);
-  const [loading,   setLoading]   = useState(false);
-  const [toast,     setToast]     = useState(null);
-  const [search,    setSearch]    = useState('');
-  const [viewId,    setViewId]    = useState('');
+  const [products, setProducts] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [search, setSearch] = useState('');
+  const [viewId, setViewId] = useState('');
   const barcodeRefs = useRef([]);
-  const imeiRefs    = useRef([]);
+  const productRefs = useRef([]);
+  const imeiRefs = useRef([]);
 
   const today = new Date().toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
@@ -76,11 +88,11 @@ export default function PurchaseMaster() {
   }, []);
 
   const loadSuppliers = useCallback(async () => {
-    try { const res = await supplierAPI.getAll(); setSuppliers(res.data || []); } catch {}
+    try { const res = await supplierAPI.getAll(); setSuppliers(res.data || []); } catch { }
   }, []);
 
   const loadProducts = useCallback(async () => {
-    try { const res = await productAPI.getAll(); setProducts(res.data || []); } catch {}
+    try { const res = await productAPI.getAll(); setProducts(res.data || []); } catch { }
   }, []);
 
   useEffect(() => {
@@ -101,14 +113,25 @@ export default function PurchaseMaster() {
 
   const handleChange = (e) => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
 
-  const handleItemChange = (idx, field, value) => {
+  const handleItemChange = (idx, field, value) => {              // ######################################################################################
     setItems(prev => prev.map((item, i) => {
       if (i !== idx) return item;
       const updated = { ...item, [field]: value };
 
+      if (field === "productName") {
+        const selectedProduct = products.find(
+          p => p.productName === value);
+        if (selectedProduct) {
+          updated.hsnCode = selectedProduct.hsnCode || "";
+          updated.productCategory = selectedProduct.productCategory || "";
+          updated.productId = String(selectedProduct.id);
+        } else {
+          updated.productId = "";
+        }
+      }
       // Recompute base amount from qty × rate
-      const qty    = Number(updated.qty)         || 0;
-      const rate   = Number(updated.purchaseRate) || 0;
+      const qty = Number(updated.qty) || 0;
+      const rate = Number(updated.purchaseRate) || 0;
       const amount = qty * rate;
       updated.amount = String(amount);
 
@@ -116,76 +139,134 @@ export default function PurchaseMaster() {
       if (field === 'discountPercent') {
         const pct = Number(value) || 0;
         updated.discountAmount = amount > 0 ? String(((amount * pct) / 100).toFixed(2)) : '0';
+
+        //single unit
+        updated.discountAmountsing = rate > 0 ? String(((rate * pct) / 100).toFixed(2)) : '0';
+
+
       } else if (field === 'discountAmount') {
         const discAmt = Number(value) || 0;
         updated.discountPercent = amount > 0 ? String(((discAmt / amount) * 100).toFixed(2)) : '0';
+        updated.discountAmountsing = rate > 0 ? String(((rate * (Number(updated.discountPercent) || 0)) / 100).toFixed(2)) : '0';
+
+      } else if (field === 'discountAmountsing') {
+        // Per-unit discount edited directly — back-compute percent, then
+        // resync the total discount amount so header totals stay correct.
+        const discAmtSing = Number(value) || 0;
+        updated.discountPercent = rate > 0 ? String(((discAmtSing / rate) * 100).toFixed(2)) : '0';
+        updated.discountAmount = amount > 0 ? String(((amount * (Number(updated.discountPercent) || 0)) / 100).toFixed(2)) : '0';
+
       } else if (field === 'qty' || field === 'purchaseRate') {
         // Recalc discount rupee amount from current percent when qty/rate changes
         const pct = Number(updated.discountPercent) || 0;
         updated.discountAmount = String(((amount * pct) / 100).toFixed(2));
       }
-
       // Auto-compute CGST, SGST, IGST (read-only)
       const taxable = Math.max(0, amount - (Number(updated.discountAmount) || 0));
-      updated.cgstAmount = String(((taxable * (Number(updated.cgstPercent)  || 0)) / 100).toFixed(2));
-      updated.sgstAmount = String(((taxable * (Number(updated.sgstPercent)  || 0)) / 100).toFixed(2));
-      updated.igstAmount = String(((taxable * (Number(updated.igstPercent)  || 0)) / 100).toFixed(2));
+      updated.cgstAmount = String(((taxable * (Number(updated.cgstPercent) || 0)) / 100).toFixed(2));
+      updated.sgstAmount = String(((taxable * (Number(updated.sgstPercent) || 0)) / 100).toFixed(2));
+      updated.igstAmount = String(((taxable * (Number(updated.igstPercent) || 0)) / 100).toFixed(2));
+
+      // Auto-compute CGST, SGST, IGST (read-only) FOR THE SINGLE CGST SGST IGST AMOUNT
+      const singletaxable = Math.max(0, rate - (Number(updated.discountAmountsing) || 0));
+      updated.cgstAmountsig = String(((singletaxable * (Number(updated.cgstPercent) || 0)) / 100).toFixed(2));
+      updated.sgstAmountsig = String(((singletaxable * (Number(updated.sgstPercent) || 0)) / 100).toFixed(2));
+      updated.igstAmountsig = String(((singletaxable * (Number(updated.igstPercent) || 0)) / 100).toFixed(2));
+
+      const purchaseratewithtax =
+        (Number(updated.purchaseRate) || 0)
+        - (Number(updated.discountAmountsing) || 0)
+        + (Number(updated.cgstAmountsig) || 0)
+        + (Number(updated.sgstAmountsig) || 0)
+        + (Number(updated.igstAmountsig) || 0);
+
+      updated.purchaseRateInclTax = purchaseratewithtax.toFixed(2);
+      updated.dpAmount = purchaseratewithtax.toFixed(2);
+
+      const purchaseratewithtaxa = Number(updated.purchaseRateInclTax) || 0;
+      const sellingprice = Number(updated.salePrice) || 0;
+
+      console.log(field, value);
+      console.log(updated);
+
+      updated.profitAmount = (sellingprice - purchaseratewithtaxa).toFixed(2);
+
+      updated.profitPercent = purchaseratewithtaxa > 0
+        ? (((sellingprice - purchaseratewithtaxa) / purchaseratewithtaxa) * 100).toFixed(2)
+        : "0.00";
+
+      updated.salesGstPercent = (Number(updated.cgstPercent || 0))
+        + (Number(updated.sgstPercent || 0))
+        + (Number(updated.igstPercent || 0));
+
+
 
       return updated;
     }));
   };
-
-  const addItem    = () => setItems(prev => [...prev, newItem()]);
+// #########################################################################################################################################
+  const addItem = () => setItems(prev => [...prev, newItem()]);
   const removeItem = (idx) => setItems(prev => prev.filter((_, i) => i !== idx));
 
   // Derived totals — all auto-computed from items
-  const grossAmount   = items.reduce((s, it) => s + (Number(it.amount)        || 0), 0);
+
+  const grossAmount = items.reduce((s, it) => s + (Number(it.amount) || 0), 0);
   const totalDiscount = items.reduce((s, it) => s + (Number(it.discountAmount) || 0), 0);
-  const totalCgst     = items.reduce((s, it) => s + (Number(it.cgstAmount)     || 0), 0);
-  const totalSgst     = items.reduce((s, it) => s + (Number(it.sgstAmount)     || 0), 0);
-  const totalIgst     = items.reduce((s, it) => s + (Number(it.igstAmount)     || 0), 0);
-  const otherCharges  = Number(form.otherCharges) || 0;
-  const netAmount     = grossAmount - totalDiscount + totalCgst + totalSgst + totalIgst + otherCharges;
-  const totalQty      = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+  const totalCgst = items.reduce((s, it) => s + (Number(it.cgstAmount) || 0), 0);
+  const totalSgst = items.reduce((s, it) => s + (Number(it.sgstAmount) || 0), 0);
+  const totalIgst = items.reduce((s, it) => s + (Number(it.igstAmount) || 0), 0);
+  const rateperpis = items.reduce((s, it) => s + (Number(it.purchaseRate) || 0), 0);
+
+  const totalCgstsing = items.reduce((s, it) => s + (Number(it.cgstAmountsig) || 0), 0);
+  const totalSgstsing = items.reduce((s, it) => s + (Number(it.sgstAmountsig) || 0), 0);
+  const totalIgstsing = items.reduce((s, it) => s + (Number(it.igstAmountsig) || 0), 0);
+  const totaldisonsing = items.reduce((s, it) => s + (Number(it.discountAmountsing) || 0), 0);
+
+  const otherCharges = Number(form.otherCharges) || 0;
+  const purcahseamountwithtax = rateperpis + totalCgstsing + totalSgstsing + totalIgstsing + otherCharges - totaldisonsing;
+  const netAmount = grossAmount - totalDiscount + totalCgst + totalSgst + totalIgst + otherCharges;
+  const totalQty = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
 
   const handleSelect = (p) => {
     clearDraft(DRAFT_KEY);
     setSelected(p);
     setForm({
-      type:         p.type         || '',
-      invoiceNo:    p.invoiceNo    || '',
-      invoiceDate:  p.invoiceDate  ? p.invoiceDate.split('T')[0]  : '',
+      type: p.type || '',
+      invoiceNo: p.invoiceNo || '',
+      invoiceDate: p.invoiceDate ? p.invoiceDate.split('T')[0] : '',
       receivedDate: p.receivedDate ? p.receivedDate.split('T')[0] : '',
-      supplierId:   String(p.supplierId || ''),
+      supplierId: String(p.supplierId || ''),
       otherCharges: String(p.otherCharges || 0),
-      remarks:      p.remarks || '',
+      remarks: p.remarks || '',
     });
     if (p.purchaseItems?.length) {
       setItems(p.purchaseItems.map(it => ({
         ...newItem(),
-        company:         it.company         || 'Single',
-        barcode:         it.barcode         || '',
-        productId:       String(it.productId || ''),
-        productName:     it.productName      || '',
-        hsnCode:         it.hsnCode          || '',
-        brand:           it.brand            || '',
-        model:           it.model            || '',
-        color:           it.colour           || '',
-        qty:             String(it.qty       || 1),
-        purchaseRate:    String(it.purchaseRate    || ''),
+        company: it.company || 'Single',
+        barcode: it.barcode || '',
+        productId: String(it.productId || ''),
+        productName: it.productName || '',
+        hsnCode: it.hsnCode || '',
+        brand: it.brand || '',
+        model: it.model || '',
+        color: it.colour || '',
+        qty: String(it.qty || 1),
+        purchaseRate: String(it.purchaseRate || ''),
         discountPercent: String(it.discountPercent || 0),
-        discountAmount:  String(it.discountAmount  || 0),
-        cgstPercent:     String(it.cgstPercent     || 0),
-        cgstAmount:      String(it.cgstAmount      || 0),
-        sgstPercent:     String(it.sgstPercent     || 0),
-        sgstAmount:      String(it.sgstAmount      || 0),
-        igstPercent:     String(it.igstPercent     || 0),
-        igstAmount:      String(it.igstAmount      || 0),
-        dpAmount:        String(it.dpAmount         || 0),
-        salePrice:       String(it.salePrice        || 0),
-        salesGstPercent: String(it.salesGstPercent  || 0),
-        imeiNo:          it.imeis?.[0]?.imeiNo      || '',
-        amount:          String(it.amount           || 0),
+        discountAmount: String(it.discountAmount || 0),
+        cgstPercent: String(it.cgstPercent || 0),
+        cgstAmount: String(it.cgstAmount || 0),
+        sgstPercent: String(it.sgstPercent || 0),
+        sgstAmount: String(it.sgstAmount || 0),
+        igstPercent: String(it.igstPercent || 0),
+        igstAmount: String(it.igstAmount || 0),
+        dpAmount: String(it.dpAmount || 0),
+        salePrice: String(it.salePrice || 0),
+        salesGstPercent: String(it.salesGstPercent || 0),
+        // imeiNo: it.imeis?.[0]?.imeiNo || '',
+        trackingType: it.imeis?.[0]?.trackingType || "IMEI",
+        trackingNumber: it.imeis?.[0]?.trackingNumber || "",
+        amount: String(it.amount || 0),
       })));
     } else {
       setItems([newItem()]);
@@ -202,7 +283,7 @@ export default function PurchaseMaster() {
 
   const handleCreate = async () => {
     if (!form.invoiceNo.trim()) return showToast('error', 'Invoice No is required');
-    if (!form.supplierId)       return showToast('error', 'Supplier is required');
+    if (!form.supplierId) return showToast('error', 'Supplier is required');
     if (items.some(it => !it.productName.trim() || !it.purchaseRate))
       return showToast('error', 'Fill Product Name and Rate for every item');
 
@@ -210,42 +291,50 @@ export default function PurchaseMaster() {
     try {
       await purchaseAPI.create({
         ...form,
-        supplierId:     Number(form.supplierId),
+        supplierId: Number(form.supplierId),
         grossAmount,
         discountAmount: totalDiscount,
-        cgstAmount:     totalCgst,
-        sgstAmount:     totalSgst,
-        igstAmount:     totalIgst,
+        cgstAmount: totalCgst,
+        sgstAmount: totalSgst,
+        igstAmount: totalIgst,
         otherCharges,
         netAmount,
-        totalItems:     items.length,
+        totalItems: items.length,
         totalQty,
         items: items.map(it => ({
-          company:         it.company,
-          barcode:         it.barcode,
-          productId:       it.productId ? Number(it.productId) : undefined,
-          productName:     it.productName,
-          hsnCode:         it.hsnCode,
-          brand:           it.brand,
-          model:           it.model,
-          colour:          it.color,
-          qty:             Number(it.qty),
-          purchaseRate:    Number(it.purchaseRate),
+          company: it.company,
+          barcode: it.barcode,
+          productId: it.productId ? Number(it.productId) : undefined,
+          productName: it.productName,
+          hsnCode: it.hsnCode,
+          brand: it.brand,
+          model: it.model,
+          colour: it.color,
+          qty: Number(it.qty),
+          purchaseRate: Number(it.purchaseRate),
           discountPercent: Number(it.discountPercent),
-          discountAmount:  Number(it.discountAmount),
-          cgstPercent:     Number(it.cgstPercent),
-          cgstAmount:      Number(it.cgstAmount),
-          sgstPercent:     Number(it.sgstPercent),
-          sgstAmount:      Number(it.sgstAmount),
-          igstPercent:     Number(it.igstPercent),
-          igstAmount:      Number(it.igstAmount),
-          gstPercent:      Number(it.cgstPercent) + Number(it.sgstPercent),
-          hsnCode:         it.hsnCode,
-          dpAmount:        Number(it.dpAmount),
-          salePrice:       Number(it.salePrice),
+          discountAmount: Number(it.discountAmount),
+          cgstPercent: Number(it.cgstPercent),
+          cgstAmount: Number(it.cgstAmount),
+          sgstPercent: Number(it.sgstPercent),
+          sgstAmount: Number(it.sgstAmount),
+          igstPercent: Number(it.igstPercent),
+          igstAmount: Number(it.igstAmount),
+          gstPercent: Number(it.cgstPercent) + Number(it.sgstPercent) + Number(it.igstPercent),
+          hsnCode: it.hsnCode,
+          dpAmount: Number(it.dpAmount),
+          salePrice: Number(it.salePrice),
           salesGstPercent: Number(it.salesGstPercent),
-          imeis:           it.imeiNo ? [it.imeiNo] : [],
-          amount:          Number(it.amount),
+
+          // imeis: it.imeiNo ? [it.imeiNo] : [],
+          imeis: it.trackingNumber
+            ? [{
+              trackingType: it.trackingType,
+              trackingNumber: it.trackingNumber,
+            }]
+            : [],
+
+          amount: Number(it.amount),
         })),
       });
       showToast('success', 'Purchase created successfully');
@@ -264,41 +353,43 @@ export default function PurchaseMaster() {
     try {
       await purchaseAPI.update(selected.id, {
         ...form,
-        supplierId:     Number(form.supplierId),
+        supplierId: Number(form.supplierId),
         grossAmount,
         discountAmount: totalDiscount,
-        cgstAmount:     totalCgst,
-        sgstAmount:     totalSgst,
-        igstAmount:     totalIgst,
+        cgstAmount: totalCgst,
+        sgstAmount: totalSgst,
+        igstAmount: totalIgst,
         otherCharges,
         netAmount,
-        totalItems:     items.length,
+        totalItems: items.length,
         totalQty,
         items: items.map(it => ({
-          company:         it.company,
-          barcode:         it.barcode,
-          productId:       it.productId ? Number(it.productId) : undefined,
-          productName:     it.productName,
-          hsnCode:         it.hsnCode,
-          brand:           it.brand,
-          model:           it.model,
-          colour:          it.color,
-          qty:             Number(it.qty),
-          purchaseRate:    Number(it.purchaseRate),
+          company: it.company,
+          barcode: it.barcode,
+          productId: it.productId ? Number(it.productId) : undefined,
+          productName: it.productName,
+          hsnCode: it.hsnCode,
+          brand: it.brand,
+          model: it.model,
+          colour: it.color,
+          qty: Number(it.qty),
+          purchaseRate: Number(it.purchaseRate),
           discountPercent: Number(it.discountPercent),
-          discountAmount:  Number(it.discountAmount),
-          cgstPercent:     Number(it.cgstPercent),
-          cgstAmount:      Number(it.cgstAmount),
-          sgstPercent:     Number(it.sgstPercent),
-          sgstAmount:      Number(it.sgstAmount),
-          igstPercent:     Number(it.igstPercent),
-          igstAmount:      Number(it.igstAmount),
-          gstPercent:      Number(it.cgstPercent) + Number(it.sgstPercent),
-          dpAmount:        Number(it.dpAmount),
-          salePrice:       Number(it.salePrice),
+          discountAmount: Number(it.discountAmount),
+          cgstPercent: Number(it.cgstPercent),
+          cgstAmount: Number(it.cgstAmount),
+          sgstPercent: Number(it.sgstPercent),
+          sgstAmount: Number(it.sgstAmount),
+          igstPercent: Number(it.igstPercent),
+          igstAmount: Number(it.igstAmount),
+          gstPercent: Number(it.cgstPercent) + Number(it.sgstPercent) + Number(it.igstPercent),
+          dpAmount: Number(it.dpAmount),
+          salePrice: Number(it.salePrice),
           salesGstPercent: Number(it.salesGstPercent),
-          imeis:           it.imeiNo ? [it.imeiNo] : [],
-          amount:          Number(it.amount),
+          imeis: it.trackingNumber ? [{ trackingType: it.trackingType, trackingNumber: it.trackingNumber, }]
+            : [],
+
+          amount: Number(it.amount),
         })),
       });
       showToast('success', 'Purchase updated');
@@ -346,6 +437,7 @@ export default function PurchaseMaster() {
 
   const fmt = (n) => Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+  const selectedSupplier = suppliers.find((s) => String(s.id) === String(form.supplierId));
   return (
     <MasterLayout>
       {toast && (
@@ -380,9 +472,9 @@ export default function PurchaseMaster() {
               <label className="ms-label">TYPE</label>
               <select className="ms-select" name="type" value={form.type} onChange={handleChange}>
                 <option value="">Select</option>
-                <option value="LOCAL">LOCAL</option>
-                <option value="IMPORT">IMPORT</option>
-                <option value="RETURN">RETURN</option>
+                <option value="NEW">NEW</option>
+                {/* <option value="IMPORT">IMPORT</option>
+                <option value="RETURN">RETURN</option> */}
               </select>
             </div>
             <div className="ms-field">
@@ -413,9 +505,8 @@ export default function PurchaseMaster() {
               </select>
             </div>
             <div className="ms-field flex-2">
-              <label className="ms-label">REMARKS</label>
-              <input className="ms-input" name="remarks" value={form.remarks}
-                onChange={handleChange} placeholder="Optional remarks..." />
+              <label className="ms-label">GST</label>
+              <input className="ms-input" value={selectedSupplier?.gstTin || "----"} readOnly />
             </div>
           </div>
         </div>
@@ -447,7 +538,7 @@ export default function PurchaseMaster() {
                   {items.length > 1 && (
                     <button className="pm-remove-btn" onClick={() => removeItem(idx)} title="Remove item">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
                       </svg>
                     </button>
                   )}
@@ -460,34 +551,46 @@ export default function PurchaseMaster() {
                     <select className="ms-select m-0" value={item.company}
                       onChange={e => handleItemChange(idx, 'company', e.target.value)}>
                       <option value="Single">Single</option>
+                      <option value="Multiple">Multiple</option>
                     </select>
                   </div>
                   <div className="pm-item-field pm-field-grow">
-                    <label className="pm-item-label">BARCODE</label>
+                    <label className="pm-item-label">COMPANY BARCODE</label>
                     <div className="pm-scan-wrap">
                       <input className="ms-input m-0"
                         ref={el => { barcodeRefs.current[idx] = el; }}
                         value={item.barcode}
                         onChange={e => handleItemChange(idx, 'barcode', e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            console.log("Barcode:", e.target.value);
+
+                            // move curser to product filed
+                            productRefs.current[idx]?.focus();
+                          }
+                        }}
                         placeholder="Scan or enter barcode..." />
+
                       <button className="pm-scan-btn" title="Click then scan"
-                        onClick={() => barcodeRefs.current[idx]?.focus()}>
+                        onClick={() => {
+                          barcodeRefs.current[idx]?.focus();
+                          barcodeRefs.current[idx]?.select();
+                        }}>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="3" y="3" width="18" height="18" rx="2"/>
-                          <line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>
-                          <line x1="3" y1="9" x2="21" y2="9"/>
+                          <rect x="3" y="3" width="18" height="18" rx="2" />
+                          <line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
+                          <line x1="3" y1="9" x2="21" y2="9" />
                         </svg>
                         SCAN
                       </button>
                     </div>
                   </div>
-                </div>
 
-                {/* Row 2: Product + HSN + Color */}
-                <div className="pm-item-row">
                   <div className="pm-item-field pm-field-grow">
                     <label className="pm-item-label">PRODUCT *</label>
                     <input className="ms-input m-0"
+                      ref={el => { productRefs.current[idx] = el; }}
                       value={item.productName}
                       onChange={e => handleItemChange(idx, 'productName', e.target.value)}
                       placeholder="Search or enter product name..."
@@ -496,6 +599,7 @@ export default function PurchaseMaster() {
                       {products.map(p => <option key={p.id} value={p.productName} />)}
                     </datalist>
                   </div>
+
                   <div className="pm-item-field pm-field-sm">
                     <label className="pm-item-label">HSN CODE</label>
                     <input className="ms-input m-0"
@@ -503,16 +607,19 @@ export default function PurchaseMaster() {
                       onChange={e => handleItemChange(idx, 'hsnCode', e.target.value)}
                       placeholder="e.g. 8517" />
                   </div>
-                  <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">COLOR</label>
+
+                  <div className="pm-item-field pm-field-grow">
+                    <label className="pm-item-label">PRODUCT CATEGORY</label>
                     <input className="ms-input m-0"
-                      value={item.color}
-                      onChange={e => handleItemChange(idx, 'color', e.target.value)}
-                      placeholder="Color..." />
+                      value={item.productCategory}
+                      onChange={e => handleItemChange(idx, 'productCategory', e.target.value)}
+                      placeholder="Product Category"
+                    />
                   </div>
                 </div>
 
-                {/* Row 3: Brand + Model */}
+
+                {/* Row 3: Brand + Model + color + QTY*/}
                 <div className="pm-item-row">
                   <div className="pm-item-field pm-field-md">
                     <label className="pm-item-label">BRAND</label>
@@ -528,27 +635,31 @@ export default function PurchaseMaster() {
                       onChange={e => handleItemChange(idx, 'model', e.target.value)}
                       placeholder="Model / Storage..." />
                   </div>
-                </div>
-
-                {/* Row 4: Qty + Purchase Rate */}
-                <div className="pm-item-row">
+                  <div className="pm-item-field pm-field-sm">
+                    <label className="pm-item-label">COLOR</label>
+                    <input className="ms-input m-0"
+                      value={item.color}
+                      onChange={e => handleItemChange(idx, 'color', e.target.value)}
+                      placeholder="Color..." />
+                  </div>
                   <div className="pm-item-field pm-field-xs">
                     <label className="pm-item-label">QTY</label>
                     <input className="ms-input m-0" type="number" min="1"
                       value={item.qty}
                       onChange={e => handleItemChange(idx, 'qty', e.target.value)} />
                   </div>
+                </div>
+
+                {/* Row 4: Qty + Purchase Rate + DIC + CGST + SGST + IGST*/}
+                <div className="pm-item-row">
+
                   <div className="pm-item-field pm-field-md">
-                    <label className="pm-item-label">PURCHASE RATE (INCL. TAX ₹)</label>
+                    <label className="pm-item-label">PURCHASE RATE (NOT INCL. TAX ₹)</label>
                     <input className="ms-input m-0 pm-rate-input" type="number"
                       value={item.purchaseRate}
                       onChange={e => handleItemChange(idx, 'purchaseRate', e.target.value)}
                       placeholder="0.00" />
                   </div>
-                </div>
-
-                {/* Row 5: Discount + CGST + SGST */}
-                <div className="pm-item-row">
                   <div className="pm-item-field pm-field-xs">
                     <label className="pm-item-label">DISC %</label>
                     <input className="ms-input m-0" type="number" min="0" max="100"
@@ -556,11 +667,12 @@ export default function PurchaseMaster() {
                       onChange={e => handleItemChange(idx, 'discountPercent', e.target.value)} />
                   </div>
                   <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">DISC ₹</label>
+                    <label className="pm-item-label">DISC AMOUNT ₹</label>
                     <input className="ms-input m-0" type="number" min="0"
-                      value={item.discountAmount}
-                      onChange={e => handleItemChange(idx, 'discountAmount', e.target.value)} />
+                      value={item.discountAmountsing}
+                      onChange={e => handleItemChange(idx, 'discountAmountsing', e.target.value)} />
                   </div>
+
                   <div className="pm-item-field pm-field-xs">
                     <label className="pm-item-label">CGST %</label>
                     <input className="ms-input m-0" type="number" min="0"
@@ -568,9 +680,9 @@ export default function PurchaseMaster() {
                       onChange={e => handleItemChange(idx, 'cgstPercent', e.target.value)} />
                   </div>
                   <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">CGST ₹ (AUTO)</label>
+                    <label className="pm-item-label">CGST AMOUNT ₹ </label>
                     <input className="ms-input m-0 ms-input-disabled" type="text"
-                      value={fmt(item.cgstAmount)} readOnly />
+                      value={fmt(item.cgstAmountsig)} readOnly />
                   </div>
                   <div className="pm-item-field pm-field-xs">
                     <label className="pm-item-label">SGST %</label>
@@ -579,19 +691,38 @@ export default function PurchaseMaster() {
                       onChange={e => handleItemChange(idx, 'sgstPercent', e.target.value)} />
                   </div>
                   <div className="pm-item-field pm-field-sm">
-                    <label className="pm-item-label">SGST ₹ (AUTO)</label>
+                    <label className="pm-item-label">SGST AMOUNT ₹ </label>
                     <input className="ms-input m-0 ms-input-disabled" type="text"
-                      value={fmt(item.sgstAmount)} readOnly />
+                      value={fmt(item.sgstAmountsig)} readOnly />
                   </div>
+                  <div className="pm-item-field pm-field-xs">
+                    <label className="pm-item-label">IGST %</label>
+                    <input className="ms-input m-0" type="number" min="0"
+                      value={item.igstPercent}
+                      onChange={e => handleItemChange(idx, 'igstPercent', e.target.value)} />
+                  </div>
+                  <div className="pm-item-field pm-field-sm">
+                    <label className="pm-item-label">IGST AMOUNT ₹</label>
+                    <input className="ms-input m-0 ms-input-disabled" type="text"
+                      value={fmt(item.igstAmountsig)} readOnly />
+                  </div>
+
+
                 </div>
 
-                {/* Row 6: DP + Sale Price + Sales GST */}
+                {/* Row 5: Discount + CGST + SGST */}
+                <div className="pm-item-row">
+                </div>
+                {/* Row 6: PURCHASERATEWITH TAX + DP + Sale Price + Sales GST + saleprfit percent */}
                 <div className="pm-item-row">
                   <div className="pm-item-field pm-field-md">
+                    <label className="pm-item-label">PURCHASE RATE (INCL. TAX ₹)</label>
+                    <div className="pm-amount-value pm-val-net">{fmt(item.purchaseRateInclTax)} </div>
+
+                  </div>
+                  <div className="pm-item-field pm-field-md">
                     <label className="pm-item-label">DP AMOUNT ₹</label>
-                    <input className="ms-input m-0" type="number"
-                      value={item.dpAmount}
-                      onChange={e => handleItemChange(idx, 'dpAmount', e.target.value)} />
+                    <div className="pm-amount-value pm-val-net">{fmt(item.purchaseRateInclTax)} </div>
                   </div>
                   <div className="pm-item-field pm-field-md">
                     <label className="pm-item-label">SALE PRICE (INCL. TAX ₹)</label>
@@ -601,42 +732,73 @@ export default function PurchaseMaster() {
                   </div>
                   <div className="pm-item-field pm-field-xs">
                     <label className="pm-item-label">SALES GST %</label>
-                    <input className="ms-input m-0" type="number"
-                      value={item.salesGstPercent}
-                      onChange={e => handleItemChange(idx, 'salesGstPercent', e.target.value)} />
+                    <div className="ms-input m-0">{fmt(item.salesGstPercent) || 0.00}%
+                    </div>
                   </div>
+
+                  <div className="pm-item-field pm-field-sm">
+                    <label className="pm-item-label">PROFIT %</label>
+                    <div className="ms-input m-0">{fmt(item.profitPercent) || "0.00"}%
+                    </div>
+                  </div>
+
+                  <div className="pm-item-field pm-field-md">
+                    <label className="pm-item-label">PROFIT AMOUNT ₹</label>
+                    <div className="ms-input m-0">{fmt(item.profitAmount) || 0.0}
+                    </div>
+                  </div>
+
                 </div>
 
                 {/* Row 7: IMEI / Serial No */}
                 <div className="pm-item-row">
                   <div className="pm-item-field pm-field-grow">
-                    <label className="pm-item-label">IMEI NO. / SERIAL NO.</label>
+                    <label className="pm-item-label">SELECT TYPE</label>
                     <div className="pm-scan-wrap">
+                      <select
+                        className="ms-select"
+                        value={item.trackingType}
+                        onChange={(e) => handleItemChange(idx, "trackingType", e.target.value)}
+                      >
+                        <option value="IMEI">IMEI</option>
+                        <option value="SERIAL">SERIAL NUMBER</option>
+                        <option value="NONE">NONE</option>
+                      </select>
+
                       <input className="ms-input m-0"
                         ref={el => { imeiRefs.current[idx] = el; }}
-                        value={item.imeiNo}
-                        onChange={e => handleItemChange(idx, 'imeiNo', e.target.value)}
-                        placeholder="Scan or enter IMEI / Serial number..." />
-                      <button className="pm-scan-btn" title="Click then scan IMEI"
+                        value={item.trackingNumber}
+                        onChange={e => handleItemChange(idx, 'trackingNumber', e.target.value)}
+                        placeholder={
+                          item.trackingType === "IMEI"
+                            ? "Scan or enter IMEI..."
+                            : item.trackingType === "SERIAL"
+                              ? "Scan or enter Serial Number..."
+                              : "No Tracking Required"
+                        }
+                        disabled={item.trackingType === "NONE"} />
+
+                      <button className="pm-scan-btn" title="Click then Scan"
                         onClick={() => imeiRefs.current[idx]?.focus()}>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="3" y="3" width="18" height="18" rx="2"/>
-                          <line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>
-                          <line x1="3" y1="9" x2="21" y2="9"/>
+                          <rect x="3" y="3" width="18" height="18" rx="2" />
+                          <line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
+                          <line x1="3" y1="9" x2="21" y2="9" />
                         </svg>
                         SCAN
                       </button>
                     </div>
                   </div>
                 </div>
-
               </div>
             ))}
           </div>
         </div>
 
+
+
         {/* ── Amount Details (auto-computed) ────── */}
-        <div className="ms-form-card mt-16">
+        <div className="ms-form- mt-16">
           <div className="pm-section-label">AMOUNT DETAILS</div>
           <div className="pm-amount-grid">
             <div className="pm-amount-field">
@@ -738,31 +900,31 @@ export default function PurchaseMaster() {
         {/* ── Action Bar ────────────────────────── */}
         <div className="ms-action-bar">
           <div className="ms-action-left">
-            <button className="ms-btn ms-btn-add"    onClick={handleCreate} disabled={loading}><span>+</span> CREATE</button>
-            <button className="ms-btn ms-btn-edit"   onClick={handleSave}   disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <button className="ms-btn ms-btn-add" onClick={handleCreate} disabled={loading}><span>+</span> CREATE</button>
+            <button className="ms-btn ms-btn-edit" onClick={handleSave} disabled={loading}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
               EDIT
             </button>
             <button className="ms-btn ms-btn-delete" onClick={handleDelete} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>
               DELETE
             </button>
-            <button className="ms-btn ms-btn-clear"  onClick={handleClear}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            <button className="ms-btn ms-btn-clear" onClick={handleClear}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
               CLEAR
             </button>
           </div>
           <div className="ms-action-right">
-            <button className="ms-btn ms-btn-save"  onClick={handleSave} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
               SAVE
             </button>
             <button className="ms-btn ms-btn-print" onClick={() => window.print()}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
               PRINT
             </button>
-            <button className="ms-btn ms-btn-back"  onClick={handleClear}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <button className="ms-btn ms-btn-back" onClick={handleClear}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
               BACK
             </button>
           </div>
