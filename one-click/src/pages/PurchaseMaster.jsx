@@ -1,8 +1,9 @@
-// src/pages/PurchaseMaster.jsx
+// src/pages/Purchasemaster.jsx
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { purchaseAPI, supplierAPI, productAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
-import MasterLayout from '../components/MasterLayout';
+import PurchaseLayout from '../components/PurchaseLayout';
 import '../styles/masterStyles.css';
 import './PurchaseMaster.css';
 
@@ -37,7 +38,6 @@ const newItem = () => ({
   cgstAmount: '0',
   sgstPercent: '0',
   sgstAmount: '0',
-  // purcahseamountwithtax: '0',
   purchaseRateInclTax: '0',
   profitAmount: '0',
   profitPercent: '0',
@@ -49,26 +49,26 @@ const newItem = () => ({
   dpAmount: '0',
   salePrice: '0',
   salesGstPercent: '0',
-  // imeiNo: '',
   trackingType: "IMEI",
   trackingNumber: "",
   amount: '0',
 });
 
 export default function PurchaseMaster() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
   const [form, setForm] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.form ? { ...EMPTY_FORM, ...d.form } : EMPTY_FORM; });
   const [items, setItems] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.items?.length ? d.items : []; });
   const [draftItem, setDraftItem] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.draftItem ? { ...newItem(), ...d.draftItem } : newItem(); });
   const [editingIndex, setEditingIndex] = useState(null);
   const [hasDraft] = useState(() => { const d = readDraft(DRAFT_KEY); return !!(d?.form && Object.values(d.form).some(v => v !== '' && v !== null)); });
-  const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [products, setProducts] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
-  const [search, setSearch] = useState('');
-  const [viewId, setViewId] = useState('');
+  const [openId, setOpenId] = useState('');
   const barcodeRef = useRef(null);
   const productRef = useRef(null);
   const imeiRef = useRef(null);
@@ -83,13 +83,6 @@ export default function PurchaseMaster() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const loadPurchases = useCallback(async () => {
-    try {
-      const res = await purchaseAPI.getAll();
-      setPurchases(res.data || []);
-    } catch (e) { showToast('error', e.message); }
-  }, []);
-
   const loadSuppliers = useCallback(async () => {
     try { const res = await supplierAPI.getAll(); setSuppliers(res.data || []); } catch { }
   }, []);
@@ -99,13 +92,12 @@ export default function PurchaseMaster() {
   }, []);
 
   useEffect(() => {
-    loadPurchases();
     loadSuppliers();
     loadProducts();
-  }, [loadPurchases, loadSuppliers, loadProducts]);
+  }, [loadSuppliers, loadProducts]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (hasDraft) showToast('info', 'Draft restored — you have unsaved changes'); }, []);
+  useEffect(() => { if (hasDraft && !id) showToast('info', 'Draft restored — you have unsaved changes'); }, []);
   useEffect(() => {
     if (!selected) {
       const hasData = Object.keys(EMPTY_FORM).some(k => form[k] !== EMPTY_FORM[k])
@@ -129,26 +121,18 @@ export default function PurchaseMaster() {
         updated.productCategory = selectedProduct.productCategory || "";
         updated.productId = String(selectedProduct.id);
       } else {
-        // Typed value doesn't match any known product (free-text entry) —
-        // clear productId so we don't accidentally keep a stale link
-        // from a previously selected product.
         updated.productId = "";
       }
     }
-    // Recompute base amount from qty × rate
     const qty = Number(updated.qty) || 0;
     const rate = Number(updated.purchaseRate) || 0;
     const amount = qty * rate;
     updated.amount = String(amount);
 
-    // Discount bidirectional
     if (field === 'discountPercent') {
       const pct = Number(value) || 0;
       updated.discountAmount = amount > 0 ? String(((amount * pct) / 100).toFixed(2)) : '0';
-
-      //single unit
       updated.discountAmountsing = rate > 0 ? String(((rate * pct) / 100).toFixed(2)) : '0';
-
 
     } else if (field === 'discountAmount') {
       const discAmt = Number(value) || 0;
@@ -156,24 +140,19 @@ export default function PurchaseMaster() {
       updated.discountAmountsing = rate > 0 ? String(((rate * (Number(updated.discountPercent) || 0)) / 100).toFixed(2)) : '0';
 
     } else if (field === 'discountAmountsing') {
-      // Per-unit discount edited directly — back-compute percent, then
-      // resync the total discount amount so header totals stay correct.
       const discAmtSing = Number(value) || 0;
       updated.discountPercent = rate > 0 ? String(((discAmtSing / rate) * 100).toFixed(2)) : '0';
       updated.discountAmount = amount > 0 ? String(((amount * (Number(updated.discountPercent) || 0)) / 100).toFixed(2)) : '0';
 
     } else if (field === 'qty' || field === 'purchaseRate') {
-      // Recalc discount rupee amount from current percent when qty/rate changes
       const pct = Number(updated.discountPercent) || 0;
       updated.discountAmount = String(((amount * pct) / 100).toFixed(2));
     }
-    // Auto-compute CGST, SGST, IGST (read-only)
     const taxable = Math.max(0, amount - (Number(updated.discountAmount) || 0));
     updated.cgstAmount = String(((taxable * (Number(updated.cgstPercent) || 0)) / 100).toFixed(2));
     updated.sgstAmount = String(((taxable * (Number(updated.sgstPercent) || 0)) / 100).toFixed(2));
     updated.igstAmount = String(((taxable * (Number(updated.igstPercent) || 0)) / 100).toFixed(2));
 
-    // Auto-compute CGST, SGST, IGST (read-only) FOR THE SINGLE CGST SGST IGST AMOUNT
     const singletaxable = Math.max(0, rate - (Number(updated.discountAmountsing) || 0));
     updated.cgstAmountsig = String(((singletaxable * (Number(updated.cgstPercent) || 0)) / 100).toFixed(2));
     updated.sgstAmountsig = String(((singletaxable * (Number(updated.sgstPercent) || 0)) / 100).toFixed(2));
@@ -193,7 +172,6 @@ export default function PurchaseMaster() {
     const sellingprice = Number(updated.salePrice) || 0;
 
     updated.profitAmount = (sellingprice - purchaseratewithtaxa).toFixed(2);
-
     updated.profitPercent = purchaseratewithtaxa > 0
       ? (((sellingprice - purchaseratewithtaxa) / purchaseratewithtaxa) * 100).toFixed(2)
       : "0.00";
@@ -205,13 +183,10 @@ export default function PurchaseMaster() {
     return updated;
   };
 
-  // Updates the single draft item form (the only entry form shown on screen)
   const handleDraftChange = (field, value) => {
     setDraftItem(prev => computeItem(prev, field, value));
   };
 
-  // "+ ADD ITEM" — pushes the current draft into the Item List table (or
-  // updates the item being edited), then clears the form for the next entry.
   const handleAddItem = () => {
     if (!draftItem.productName.trim()) return showToast('error', 'Enter a product name');
     if (!draftItem.purchaseRate) return showToast('error', 'Enter a purchase rate');
@@ -228,7 +203,6 @@ export default function PurchaseMaster() {
     productRef.current?.focus();
   };
 
-  // Loads a row from the Item List table back into the draft form for editing
   const editItem = (idx) => {
     setDraftItem(items[idx]);
     setEditingIndex(idx);
@@ -247,21 +221,12 @@ export default function PurchaseMaster() {
   };
 
   // Derived totals — all auto-computed from items
-
   const grossAmount = items.reduce((s, it) => s + (Number(it.amount) || 0), 0);
   const totalDiscount = items.reduce((s, it) => s + (Number(it.discountAmount) || 0), 0);
   const totalCgst = items.reduce((s, it) => s + (Number(it.cgstAmount) || 0), 0);
   const totalSgst = items.reduce((s, it) => s + (Number(it.sgstAmount) || 0), 0);
   const totalIgst = items.reduce((s, it) => s + (Number(it.igstAmount) || 0), 0);
-  const rateperpis = items.reduce((s, it) => s + (Number(it.purchaseRate) || 0), 0);
-
-  const totalCgstsing = items.reduce((s, it) => s + (Number(it.cgstAmountsig) || 0), 0);
-  const totalSgstsing = items.reduce((s, it) => s + (Number(it.sgstAmountsig) || 0), 0);
-  const totalIgstsing = items.reduce((s, it) => s + (Number(it.igstAmountsig) || 0), 0);
-  const totaldisonsing = items.reduce((s, it) => s + (Number(it.discountAmountsing) || 0), 0);
-
   const otherCharges = Number(form.otherCharges) || 0;
-  const purcahseamountwithtax = rateperpis + totalCgstsing + totalSgstsing + totalIgstsing + otherCharges - totaldisonsing;
   const netAmount = grossAmount - totalDiscount + totalCgst + totalSgst + totalIgst + otherCharges;
   const totalQty = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
 
@@ -278,34 +243,40 @@ export default function PurchaseMaster() {
       remarks: p.remarks || '',
     });
     if (p.purchaseItems?.length) {
-      setItems(p.purchaseItems.map(it => ({
-        ...newItem(),
-        company: it.company || 'Single',
-        barcode: it.barcode || '',
-        productId: String(it.productId || ''),
-        productName: it.productName || '',
-        hsnCode: it.hsnCode || '',
-        brand: it.brand || '',
-        model: it.model || '',
-        color: it.colour || '',
-        qty: String(it.qty || 1),
-        purchaseRate: String(it.purchaseRate || ''),
-        discountPercent: String(it.discountPercent || 0),
-        discountAmount: String(it.discountAmount || 0),
-        cgstPercent: String(it.cgstPercent || 0),
-        cgstAmount: String(it.cgstAmount || 0),
-        sgstPercent: String(it.sgstPercent || 0),
-        sgstAmount: String(it.sgstAmount || 0),
-        igstPercent: String(it.igstPercent || 0),
-        igstAmount: String(it.igstAmount || 0),
-        dpAmount: String(it.dpAmount || 0),
-        salePrice: String(it.salePrice || 0),
-        salesGstPercent: String(it.salesGstPercent || 0),
-        // imeiNo: it.imeis?.[0]?.imeiNo || '',
-        trackingType: it.imeis?.[0]?.trackingType || "IMEI",
-        trackingNumber: it.imeis?.[0]?.trackingNumber || "",
-        amount: String(it.amount || 0),
-      })));
+      setItems(p.purchaseItems.map(it => {
+        const base = {
+          ...newItem(),
+             company: it.company || 'Single',
+          barcode: it.barcode || '',
+          productId: String(it.productId || ''),
+          productName: it.productName || '',
+          hsnCode: it.hsnCode || '',
+          productCategory: it.productCategory || '',
+          brand: it.brand || '',
+          model: it.model || '',
+          color: it.colour || '',
+          qty: String(it.qty || 1),
+          purchaseRate: String(it.purchaseRate || ''),
+          discountPercent: String(it.discountPercent || 0),
+          discountAmount: String(it.discountAmount || 0),
+          cgstPercent: String(it.cgstPercent || 0),
+          cgstAmount: String(it.cgstAmount || 0),
+          sgstPercent: String(it.sgstPercent || 0),
+          sgstAmount: String(it.sgstAmount || 0),
+          igstPercent: String(it.igstPercent || 0),
+          igstAmount: String(it.igstAmount || 0),
+          dpAmount: String(it.dpAmount || 0),
+          salePrice: String(it.salePrice || 0),
+          salesGstPercent: String(it.salesGstPercent || 0),
+          // imeiNo: it.imeis?.[0]?.imeiNo || '',
+          trackingType: it.imeis?.[0]?.trackingType || "IMEI",
+          trackingNumber: it.imeis?.[0]?.trackingNumber || "",
+          amount: String(it.amount || 0),
+        };
+        // Backend only stores percentages + totals, not our per-unit "sig"
+        // fields — rebuild them via the same calculator used during entry.
+        return computeItem(base, 'qty', base.qty);
+      }));
     } else {
       setItems([]);
     }
@@ -320,8 +291,24 @@ export default function PurchaseMaster() {
     setDraftItem(newItem());
     setEditingIndex(null);
     setSelected(null);
-    setViewId('');
+    setOpenId('');
+    if (id) navigate('/purchase/entry');
   };
+
+  // Loads a purchase straight from the URL — /purchase/entry/:id
+  useEffect(() => {
+    if (id) {
+      (async () => {
+        setLoading(true);
+        try {
+          const res = await purchaseAPI.getById(Number(id));
+          if (res.data) handleSelect(res.data);
+        } catch (e) { showToast('error', e.message); }
+        finally { setLoading(false); }
+      })();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const handleCreate = async () => {
     if (!form.invoiceNo.trim()) return showToast('error', 'Invoice No is required');
@@ -364,25 +351,17 @@ export default function PurchaseMaster() {
           igstPercent: Number(it.igstPercent),
           igstAmount: Number(it.igstAmount),
           gstPercent: Number(it.cgstPercent) + Number(it.sgstPercent) + Number(it.igstPercent),
-          hsnCode: it.hsnCode,
           dpAmount: Number(it.dpAmount),
           salePrice: Number(it.salePrice),
           salesGstPercent: Number(it.salesGstPercent),
-
-          // imeis: it.imeiNo ? [it.imeiNo] : [],
           imeis: it.trackingNumber
-            ? [{
-              trackingType: it.trackingType,
-              trackingNumber: it.trackingNumber,
-            }]
+            ? [{ trackingType: it.trackingType, trackingNumber: it.trackingNumber }]
             : [],
-
           amount: Number(it.amount),
         })),
       });
       showToast('success', 'Purchase created successfully');
       handleClear();
-      loadPurchases();
     } catch (e) { showToast('error', e.message); }
     finally { setLoading(false); }
   };
@@ -430,15 +409,14 @@ export default function PurchaseMaster() {
           dpAmount: Number(it.dpAmount),
           salePrice: Number(it.salePrice),
           salesGstPercent: Number(it.salesGstPercent),
-          imeis: it.trackingNumber ? [{ trackingType: it.trackingType, trackingNumber: it.trackingNumber, }]
+          imeis: it.trackingNumber
+            ? [{ trackingType: it.trackingType, trackingNumber: it.trackingNumber }]
             : [],
-
           amount: Number(it.amount),
         })),
       });
       showToast('success', 'Purchase updated');
-      handleClear();
-      loadPurchases();
+      navigate('/purchase/all');
     } catch (e) { showToast('error', e.message); }
     finally { setLoading(false); }
   };
@@ -450,40 +428,21 @@ export default function PurchaseMaster() {
     try {
       await purchaseAPI.delete(selected.id);
       showToast('success', 'Purchase deleted');
-      handleClear();
-      loadPurchases();
+      navigate('/purchase/all');
     } catch (e) { showToast('error', e.message); }
     finally { setLoading(false); }
   };
 
-  const handleSearch = async () => {
-    if (!search.trim()) return loadPurchases();
-    setLoading(true);
-    try {
-      const res = await purchaseAPI.search(search.trim());
-      setPurchases(res.data || []);
-    } catch (e) { showToast('error', e.message); }
-    finally { setLoading(false); }
-  };
-
-  const handleViewById = async () => {
-    if (!viewId.trim()) return showToast('error', 'Enter a Purchase ID');
-    setLoading(true);
-    try {
-      const res = await purchaseAPI.getById(Number(viewId));
-      if (res.data) {
-        handleSelect(res.data);
-        showToast('success', `Loaded: ${res.data.purchaseNo}`);
-      }
-    } catch (e) { showToast('error', e.message); }
-    finally { setLoading(false); }
+  const handleOpenById = () => {
+    if (!openId.trim()) return showToast('error', 'Enter a Purchase ID');
+    navigate(`/purchase/entry/${openId.trim()}`);
   };
 
   const fmt = (n) => Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const selectedSupplier = suppliers.find((s) => String(s.id) === String(form.supplierId));
   return (
-    <MasterLayout>
+    <PurchaseLayout>
       {toast && (
         <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>
       )}
@@ -494,11 +453,24 @@ export default function PurchaseMaster() {
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Purchase Entry</h1>
-            <p className="ms-page-subtitle">Create and manage purchase entries — all API operations</p>
+            <p className="ms-page-subtitle">
+              {selected ? `Editing ${selected.purchaseNo}` : 'Create a new purchase entry'}
+            </p>
           </div>
-          <div className="ms-entry-date-box">
-            <span className="ms-entry-label">ENTRY DATE</span>
-            <span className="ms-entry-value">{today}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div className="pm-search-row">
+              <input className="ms-input m-0 pm-id-input"
+                placeholder="Pur..Id"
+                value={openId}
+                onChange={e => setOpenId(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && handleOpenById()} />
+              <button className="ms-btn ms-btn-edit" onClick={handleOpenById} disabled={loading}>OPEN</button>
+            </div>
+            <Link to="/purchase/all" className="ms-btn ms-btn-show">ALL PURCHASES</Link>
+            <div className="ms-entry-date-box">
+              <span className="ms-entry-label">ENTRY DATE</span>
+              <span className="ms-entry-value">{today}</span>
+            </div>
           </div>
         </div>
 
@@ -517,8 +489,6 @@ export default function PurchaseMaster() {
               <select className="ms-select" name="type" value={form.type} onChange={handleChange}>
                 <option value="">Select</option>
                 <option value="NEW">NEW</option>
-                {/* <option value="IMPORT">IMPORT</option>
-                <option value="RETURN">RETURN</option> */}
               </select>
             </div>
             <div className="ms-field">
@@ -555,7 +525,6 @@ export default function PurchaseMaster() {
           </div>
         </div>
 
-        {/* ── Purchase Items (card layout) ──────── */}
         {/* ── Purchase Items (single reusable entry form) ── */}
         <div className="ms-table-card mt-16">
           <div className="ms-table-header">
@@ -850,11 +819,11 @@ export default function PurchaseMaster() {
             <table className="ms-table">
               <thead>
                 <tr>
-                  {['Sr.', 'Barcode / IMEI', 'Product Name', 'Model', 'Brand', 'Colour', 'Qty',
+                  {['Sr.', 'IMEI / SerialNo', 'Product Name', 'Model', 'Brand', 'Colour', 'Qty',
                     'Purchase Rate', 'Discount (%)', 'Discount (₹)', 'CGST (₹)', 'SGST (₹)', 'IGST (₹)',
                     'Sale Price', 'GST %', 'Amount (₹)', 'Action'].map(h => (
-                    <th key={h} className="ms-th">{h}</th>
-                  ))}
+                      <th key={h} className="ms-th">{h}</th>
+                    ))}
                 </tr>
               </thead>
               <tbody>
@@ -918,7 +887,6 @@ export default function PurchaseMaster() {
         </div>
 
 
-
         {/* ── Amount Details (auto-computed) ────── */}
         <div className="ms-form- mt-16">
           <div className="pm-section-label">AMOUNT DETAILS</div>
@@ -955,79 +923,11 @@ export default function PurchaseMaster() {
           </div>
         </div>
 
-        {/* ── All Purchases Table ───────────────── */}
-        <div className="ms-table-card mt-16">
-          <div className="ms-table-header">
-            <span className="ms-table-title">All Purchases ({purchases.length})</span>
-            <div className="pm-search-row">
-              <input className="ms-input m-0 pm-search-input"
-                placeholder="Search by No / Invoice / Supplier…"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSearch()} />
-              <button className="ms-btn ms-btn-show" onClick={handleSearch} disabled={loading}>SEARCH</button>
-              <button className="ms-btn ms-btn-clear" onClick={() => { setSearch(''); loadPurchases(); }}>ALL</button>
-              <span className="pm-divider">|</span>
-              <input className="ms-input m-0 pm-id-input"
-                placeholder="ID…"
-                value={viewId}
-                onChange={e => setViewId(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleViewById()} />
-              <button className="ms-btn ms-btn-edit" onClick={handleViewById} disabled={loading}>VIEW BY ID</button>
-            </div>
-          </div>
-
-          <div className="ms-table-wrap">
-            <table className="ms-table">
-              <thead>
-                <tr>
-                  {['Sr.', 'Purchase No', 'Type', 'Invoice No', 'Invoice Date', 'Supplier', 'Items', 'Qty', 'Net Amount', 'Status'].map(h => (
-                    <th key={h} className="ms-th">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {purchases.length === 0 ? (
-                  <tr><td colSpan={10} className="ms-empty">No purchases found</td></tr>
-                ) : purchases.map((p, i) => (
-                  <tr key={p.id}
-                    className={`ms-tr ${selected?.id === p.id ? 'ms-tr-selected' : ''}`}
-                    onClick={() => handleSelect(p)}>
-                    <td className="ms-td">{i + 1}</td>
-                    <td className="ms-td pm-pur-no">{p.purchaseNo}</td>
-                    <td className="ms-td">{p.type || '—'}</td>
-                    <td className="ms-td">{p.invoiceNo}</td>
-                    <td className="ms-td">
-                      {p.invoiceDate ? new Date(p.invoiceDate).toLocaleDateString('en-GB') : '—'}
-                    </td>
-                    <td className="ms-td">{p.supplier?.supplierName || '—'}</td>
-                    <td className="ms-td pm-center">{p.purchaseItems?.length ?? 0}</td>
-                    <td className="ms-td pm-center">{p.totalQty ?? 0}</td>
-                    <td className="ms-td pm-amount">₹{Number(p.netAmount).toLocaleString('en-IN')}</td>
-                    <td className="ms-td">
-                      <span className={`ms-badge pm-badge-${(p.status || 'SAVED').toLowerCase()}`}>
-                        {p.status || 'SAVED'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="ms-table-footer">
-            Showing {purchases.length} record{purchases.length !== 1 ? 's' : ''} · Click a row to select &amp; load into form
-          </div>
-        </div>
-
         {/* ── Action Bar ────────────────────────── */}
         <div className="ms-action-bar">
           <div className="ms-action-left">
-            <button className="ms-btn ms-btn-add" onClick={handleCreate} disabled={loading}><span>+</span> CREATE</button>
-            <button className="ms-btn ms-btn-edit" onClick={handleSave} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-              EDIT
-            </button>
-            <button className="ms-btn ms-btn-delete" onClick={handleDelete} disabled={loading}>
+            <button className="ms-btn ms-btn-add" onClick={handleCreate} disabled={loading || !!selected}><span>+</span> CREATE</button>
+            <button className="ms-btn ms-btn-delete" onClick={handleDelete} disabled={loading || !selected}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>
               DELETE
             </button>
@@ -1037,15 +937,11 @@ export default function PurchaseMaster() {
             </button>
           </div>
           <div className="ms-action-right">
-            <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading}>
+            <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading || !selected}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
               SAVE
             </button>
-            <button className="ms-btn ms-btn-print" onClick={() => window.print()}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
-              PRINT
-            </button>
-            <button className="ms-btn ms-btn-back" onClick={handleClear}>
+            <button className="ms-btn ms-btn-back" onClick={() => navigate('/purchase/all')}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
               BACK
             </button>
@@ -1053,152 +949,6 @@ export default function PurchaseMaster() {
         </div>
 
       </div>
-
-      {/* ── Print-only area ───────────────────── */}
-      <div className="pm-print-only">
-
-        {/* Company + Report header */}
-        <div className="pm-ph-row">
-          <div>
-            <div className="pm-ph-company">SMART STS</div>
-            <div className="pm-ph-tagline">Smart Service &amp; Trading Solutions</div>
-          </div>
-          <div className="pm-ph-right">
-            <div className="pm-ph-title">PURCHASE REPORT</div>
-            <div className="pm-ph-meta">
-              {search ? <span className="pm-ph-filter">Filter: &quot;{search}&quot; &nbsp;·&nbsp; </span> : null}
-              {purchases.length} record{purchases.length !== 1 ? 's' : ''} &nbsp;·&nbsp; Printed: {today}
-            </div>
-          </div>
-        </div>
-        <div className="pm-ph-rule" />
-
-        {/* Summary strip */}
-        <div className="pm-ps-strip">
-          <div className="pm-ps-cell">
-            <span className="pm-ps-label">TOTAL PURCHASES</span>
-            <span className="pm-ps-value">{purchases.length}</span>
-          </div>
-          <div className="pm-ps-cell">
-            <span className="pm-ps-label">TOTAL ITEMS</span>
-            <span className="pm-ps-value">{purchases.reduce((s, p) => s + (p.purchaseItems?.length ?? 0), 0)}</span>
-          </div>
-          <div className="pm-ps-cell">
-            <span className="pm-ps-label">TOTAL QTY</span>
-            <span className="pm-ps-value">{purchases.reduce((s, p) => s + (p.totalQty ?? 0), 0)}</span>
-          </div>
-          <div className="pm-ps-cell">
-            <span className="pm-ps-label">GROSS AMOUNT</span>
-            <span className="pm-ps-value pm-ps-money">
-              ₹{purchases.reduce((s, p) => s + Number(p.grossAmount || 0), 0).toLocaleString('en-IN')}
-            </span>
-          </div>
-          <div className="pm-ps-cell">
-            <span className="pm-ps-label">TOTAL DISCOUNT</span>
-            <span className="pm-ps-value pm-ps-discount">
-              −₹{purchases.reduce((s, p) => s + Number(p.discountAmount || 0), 0).toLocaleString('en-IN')}
-            </span>
-          </div>
-          <div className="pm-ps-cell pm-ps-net">
-            <span className="pm-ps-label">NET AMOUNT</span>
-            <span className="pm-ps-value pm-ps-money">
-              ₹{purchases.reduce((s, p) => s + Number(p.netAmount || 0), 0).toLocaleString('en-IN')}
-            </span>
-          </div>
-        </div>
-
-        {/* Data table */}
-        <table className="pm-pt">
-          <colgroup>
-            <col className="col-sr" /><col className="col-purno" />
-            <col className="col-type" /><col className="col-invno" />
-            <col className="col-invdate" /><col className="col-supp" />
-            <col className="col-items" /><col className="col-qty" />
-            <col className="col-gross" /><col className="col-disc" />
-            <col className="col-cgst" /><col className="col-sgst" />
-            <col className="col-net" /><col className="col-status" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th className="pm-pt-th pm-pt-sr">Sr.</th>
-              <th className="pm-pt-th">Purchase No</th>
-              <th className="pm-pt-th">Type</th>
-              <th className="pm-pt-th">Invoice No</th>
-              <th className="pm-pt-th">Invoice Date</th>
-              <th className="pm-pt-th">Supplier</th>
-              <th className="pm-pt-th pm-pt-c">Items</th>
-              <th className="pm-pt-th pm-pt-c">Qty</th>
-              <th className="pm-pt-th pm-pt-r">Gross Amt (₹)</th>
-              <th className="pm-pt-th pm-pt-r">Discount (₹)</th>
-              <th className="pm-pt-th pm-pt-r">CGST (₹)</th>
-              <th className="pm-pt-th pm-pt-r">SGST (₹)</th>
-              <th className="pm-pt-th pm-pt-r">Net Amt (₹)</th>
-              <th className="pm-pt-th pm-pt-c">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {purchases.map((p, i) => (
-              <tr key={p.id} className={i % 2 === 1 ? 'pm-pt-alt' : ''}>
-                <td className="pm-pt-td pm-pt-sr">{i + 1}</td>
-                <td className="pm-pt-td pm-pt-bold pm-pt-blue">{p.purchaseNo}</td>
-                <td className="pm-pt-td">{p.type || '—'}</td>
-                <td className="pm-pt-td">{p.invoiceNo}</td>
-                <td className="pm-pt-td">
-                  {p.invoiceDate ? new Date(p.invoiceDate).toLocaleDateString('en-GB') : '—'}
-                </td>
-                <td className="pm-pt-td">{p.supplier?.supplierName || '—'}</td>
-                <td className="pm-pt-td pm-pt-c">{p.purchaseItems?.length ?? 0}</td>
-                <td className="pm-pt-td pm-pt-c">{p.totalQty ?? 0}</td>
-                <td className="pm-pt-td pm-pt-r">{Number(p.grossAmount || 0).toLocaleString('en-IN')}</td>
-                <td className="pm-pt-td pm-pt-r pm-pt-disc">{Number(p.discountAmount || 0).toLocaleString('en-IN')}</td>
-                <td className="pm-pt-td pm-pt-r">{Number(p.cgstAmount || 0).toLocaleString('en-IN')}</td>
-                <td className="pm-pt-td pm-pt-r">{Number(p.sgstAmount || 0).toLocaleString('en-IN')}</td>
-                <td className="pm-pt-td pm-pt-r pm-pt-bold">{Number(p.netAmount || 0).toLocaleString('en-IN')}</td>
-                <td className="pm-pt-td pm-pt-c">
-                  <span className="pm-pt-badge">{p.status || 'SAVED'}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="pm-pt-total">
-              <td className="pm-pt-td" colSpan={6}>
-                GRAND TOTAL &mdash; {purchases.length} Purchase{purchases.length !== 1 ? 's' : ''}
-              </td>
-              <td className="pm-pt-td pm-pt-c">
-                {purchases.reduce((s, p) => s + (p.purchaseItems?.length ?? 0), 0)}
-              </td>
-              <td className="pm-pt-td pm-pt-c">
-                {purchases.reduce((s, p) => s + (p.totalQty ?? 0), 0)}
-              </td>
-              <td className="pm-pt-td pm-pt-r">
-                {purchases.reduce((s, p) => s + Number(p.grossAmount || 0), 0).toLocaleString('en-IN')}
-              </td>
-              <td className="pm-pt-td pm-pt-r pm-pt-disc">
-                {purchases.reduce((s, p) => s + Number(p.discountAmount || 0), 0).toLocaleString('en-IN')}
-              </td>
-              <td className="pm-pt-td pm-pt-r">
-                {purchases.reduce((s, p) => s + Number(p.cgstAmount || 0), 0).toLocaleString('en-IN')}
-              </td>
-              <td className="pm-pt-td pm-pt-r">
-                {purchases.reduce((s, p) => s + Number(p.sgstAmount || 0), 0).toLocaleString('en-IN')}
-              </td>
-              <td className="pm-pt-td pm-pt-r">
-                {purchases.reduce((s, p) => s + Number(p.netAmount || 0), 0).toLocaleString('en-IN')}
-              </td>
-              <td className="pm-pt-td" />
-            </tr>
-          </tfoot>
-        </table>
-
-        {/* Footer */}
-        <div className="pm-pf-row">
-          <span>Generated by Smart STS &nbsp;·&nbsp; {new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
-          <span className="pm-pf-sig">Authorised Signatory</span>
-        </div>
-
-      </div>
-
-    </MasterLayout>
+    </PurchaseLayout>
   );
 }
