@@ -93,6 +93,7 @@ export default function SalesEntry() {
   const [openId, setOpenId] = useState('');
   const [otherOpen, setOtherOpen] = useState(false);
   const [stockInfo, setStockInfo] = useState(null);
+  const [imeiConfirmed, setImeiConfirmed] = useState(false);
   const [scanValue, setScanValue] = useState('');
   const [scanSuggestions, setScanSuggestions] = useState([]);
 
@@ -122,12 +123,12 @@ export default function SalesEntry() {
   }, []);
   const loadSalesPersons = useCallback(async () => {
     try { const res = await salesPersonAPI.getAll();
-      // console.log("Sales Persons API res: ",res.data);
+      console.log("Sales Persons API res: ",res.data);
        setSalesPersons(res.data || []); } catch { }
   }, []);
   const loadProducts = useCallback(async () => {
     try { const res = await productAPI.getAll(); 
-      // console.log("product api :",res.data)
+      console.log("product api :",res.data)
       setProducts(res.data || []); } catch { }
   }, []);
 
@@ -308,6 +309,12 @@ export default function SalesEntry() {
       updated.trackingType = found.trackingType;
       updated.trackingNumber = found.trackingNumber;
       updated.qty = '1';
+      setImeiConfirmed(true);
+    } else {
+      // Barcode/name match found the PRODUCT, but not a specific
+      // serialized unit — if this product turns out to need one, the
+      // IMEI/Serial cell still needs its own scan + validation.
+      setImeiConfirmed(false);
     }
     updated = computeItem(updated, 'qty', updated.qty);
     setDraftItem(updated);
@@ -389,13 +396,13 @@ export default function SalesEntry() {
   };
 
   const handleAddItem = () => {
-    console.log("Adding item:", draftItem);
-    console.log("Barcode:", draftItem.barcode);
-
     if (!draftItem.itemName.trim()) return showToast('error', 'Enter an item name');
     if (!draftItem.price) return showToast('error', 'Enter a price');
     if (draftItem.trackingType !== 'NONE' && !draftItem.trackingNumber.trim()) {
       return showToast('error', 'Scan or enter the IMEI / Serial No.');
+    }
+    if (draftItem.trackingType !== 'NONE' && !imeiConfirmed) {
+      return showToast('error', 'Press Enter in the IMEI/Serial field to validate it first');
     }
     // Soft client-side stock guard — server still re-validates authoritatively.
     if (draftItem.trackingType === 'NONE' && stockInfo && Number(draftItem.qty) > stockInfo.availableQty) {
@@ -412,6 +419,7 @@ export default function SalesEntry() {
     }
     setDraftItem(newItem());
     setStockInfo(null);
+    setImeiConfirmed(false);
     scanRef.current?.focus();
   };
 
@@ -419,6 +427,9 @@ export default function SalesEntry() {
     setDraftItem(items[idx]);
     setEditingIndex(idx);
     if (items[idx].productId) fetchStockInfo(items[idx].productId);
+    // This row was already saved once — if it has a tracking number, it
+    // was already validated, so don't force a re-scan just to edit qty/price.
+    setImeiConfirmed(items[idx].trackingType !== 'NONE' && !!items[idx].trackingNumber);
     itemNameRef.current?.focus();
   };
 
@@ -426,6 +437,7 @@ export default function SalesEntry() {
     setEditingIndex(null);
     setDraftItem(newItem());
     setStockInfo(null);
+    setImeiConfirmed(false);
   };
 
   const removeItem = (idx) => {
@@ -524,6 +536,7 @@ export default function SalesEntry() {
     setDraftItem(newItem());
     setEditingIndex(null);
     setStockInfo(null);
+    setImeiConfirmed(false);
   };
 
   const handleClear = () => {
@@ -533,6 +546,7 @@ export default function SalesEntry() {
     setDraftItem(newItem());
     setEditingIndex(null);
     setStockInfo(null);
+    setImeiConfirmed(false);
     setSelected(null);
     setOpenId('');
     if (id) navigate('/sales/entry');
@@ -729,7 +743,7 @@ export default function SalesEntry() {
                   <label className="se-hlabel">INVOICE NO</label>
                   <input className="ms-input ms-input-disabled" value={selected ? selected.invoiceNo : 'AUTO'} readOnly />
                 </div>
-                <div className="se-hfield se-hfield-xs">
+                <div className="se-hfield se-hfield-xm">
                   <label className="se-hlabel">DATE *</label>
                   <input className="ms-input" name="invoiceDate" type="date" value={form.invoiceDate} onChange={handleChange} />
                 </div>
@@ -926,8 +940,6 @@ export default function SalesEntry() {
                   </thead>
                   <tbody>
                     {items.map((item, idx) => (
-                          //  console.log(item.barcode);
-
                       <tr key={idx} className="ms-tr se-grid-row-saved">
                         <td className="ms-td">{idx + 1}</td>
                         <td className="ms-td">{item.barcode || '—'}</td>
@@ -1083,23 +1095,37 @@ export default function SalesEntry() {
                           <input className="ms-input m-0 se-cell-input"
                             ref={imeiRef}
                             value={draftItem.trackingNumber}
-                            onChange={e => handleDraftChange('trackingNumber', e.target.value)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                if (!draftItem.productId) {
-                                  // First scan into this field — look up the
-                                  // full item (name, brand, model, colour,
-                                  // price, GST%) from this exact IMEI/Serial.
-                                  lookupByCode(e.target.value);
-                                } else {
-                                  // Already matched — this Enter commits the row.
-                                  handleAddItem();
-                                }
+                            onChange={e => {
+                              const val = e.target.value;
+                              setImeiConfirmed(false);
+                              if (val && draftItem.trackingType === 'NONE') {
+                                // Typing here implies this item needs serial
+                                // tracking after all — auto-switch off NONE
+                                // instead of silently ignoring the keystroke.
+                                setDraftItem(prev => computeItem({ ...prev, trackingType: 'IMEI' }, 'trackingNumber', val));
+                              } else {
+                                handleDraftChange('trackingNumber', val);
                               }
                             }}
-                            placeholder={draftItem.trackingType === 'NONE' ? '—' : 'Scan…'}
-                            disabled={draftItem.trackingType === 'NONE'}
+                            onKeyDown={async e => {
+                              if (e.key !== 'Enter') return;
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const val = e.target.value.trim();
+                              if (draftItem.trackingType === 'NONE' || !val) return;
+
+                              if (imeiConfirmed) {
+                                // Already validated this exact unit — commit the row.
+                                handleAddItem();
+                              } else {
+                                // Not yet validated (freshly typed/edited) —
+                                // confirm it's a real, available unit before
+                                // allowing the row to be added.
+                                const ok = await lookupByCode(val);
+                                if (ok) setImeiConfirmed(true);
+                              }
+                            }}
+                            placeholder={draftItem.trackingType === 'NONE' ? 'Scan to auto-detect…' : 'Scan or enter…'}
                             list="imei-dl" />
                           <datalist id="imei-dl">
                             {(stockInfo?.availableImeis || []).map(i => (
@@ -1109,9 +1135,15 @@ export default function SalesEntry() {
                         </div>
                       </td>
                       <td className="ms-td se-center">
-                        <button className="se-add-row-btn" onClick={handleAddItem} title="Add item (Enter)">
-                          {editingIndex !== null ? '✓' : '+'}
-                        </button>
+                        <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
+                          <button className="se-add-row-btn" onClick={handleAddItem} title="Add item (Enter)">
+                            {editingIndex !== null ? '✓' : '+'}
+                          </button>
+                          <button className="se-cancel-row-btn" onClick={cancelEdit}
+                            title="Clear this row — discard without adding to the list">
+                            ✕
+                          </button>
+                        </div>
                       </td>
                     </tr>
 
