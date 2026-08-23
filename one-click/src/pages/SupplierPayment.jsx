@@ -287,11 +287,11 @@ export default function SupplierPayment() {
                   <th className="ms-th">Invoice No.</th>
                   <th className="ms-th">Invoice Date</th>
                   <th className="ms-th">Due Date</th>
-                  <th className="ms-th sp-c">Days</th>
                   <th className="ms-th sp-r">Invoice Amt</th>
                   <th className="ms-th sp-r">Paid</th>
                   <th className="ms-th sp-r">Balance</th>
                   <th className="ms-th sp-r">Allocated</th>
+                  <th className="ms-th sp-c">Days</th>
                 </tr>
               </thead>
               <tbody>
@@ -313,9 +313,6 @@ export default function SupplierPayment() {
                       <td className="ms-td sp-bold sp-blue">{p.invoiceNumber}</td>
                       <td className="ms-td">{dmy(p.purchaseDate)}</td>
                       <td className="ms-td">{dmy(dueDate(p.purchaseDate))}</td>
-                      <td className="ms-td sp-c">
-                        <span className={overdue ? 'sp-days-over' : 'sp-days'}>{p.daysPending}d</span>
-                      </td>
                       <td className="ms-td sp-r">₹{fmt(p.invoiceAmount)}</td>
                       <td className="ms-td sp-r">₹{fmt(p.paidAmount)}</td>
                       <td className="ms-td sp-r sp-bold">₹{fmt(p.balanceAmount)}</td>
@@ -329,6 +326,9 @@ export default function SupplierPayment() {
                             {alloc[p.id] ? `₹${fmt(alloc[p.id])}` : '—'}
                           </span>
                         )}
+                      </td>
+                       <td className="ms-td sp-c">
+                        <span className={overdue ? 'sp-days-over' : 'sp-days'}>{p.daysPending}d</span>
                       </td>
                     </tr>
                   );
@@ -402,7 +402,7 @@ export default function SupplierPayment() {
         </div>
 
         {/* ── Recent payments ── */}
-        <div className="ms-table-card mt-16">
+        {/* <div className="ms-table-card mt-16">
           <div className="ms-table-header">
             <span className="ms-table-title">Recent Payments ({payments.length})</span>
           </div>
@@ -435,7 +435,7 @@ export default function SupplierPayment() {
             </table>
           </div>
           <div className="ms-table-footer">Showing {payments.length} recent payment{payments.length !== 1 ? 's' : ''}</div>
-        </div>
+        </div> */}
       </div>
     </MasterLayout>
   );
