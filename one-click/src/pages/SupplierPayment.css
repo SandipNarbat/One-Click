@@ -1,3 +1,6 @@
+nly.css
+
+
 /* src/pages/SupplierPayment.css */
 
 .sp-section-label {
@@ -17,6 +20,7 @@
   border-radius: 6px;
   overflow: hidden;
 }
+
 .sp-toggle-btn {
   flex: 1;
   padding: 9px 10px;
@@ -29,6 +33,7 @@
   font-family: inherit;
   transition: background 0.15s, color 0.15s;
 }
+
 .sp-toggle-btn + .sp-toggle-btn { border-left: 1px solid var(--border-button); }
 .sp-toggle-on { background: #4f46e5; color: #fff; }
 
@@ -41,7 +46,16 @@
   flex: 0 0 auto;
   justify-content: center;
 }
-.sp-ob-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #10b981; font-weight: 700; margin-bottom: 3px; }
+
+.sp-ob-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #10b981;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
 .sp-ob-value { font-size: 18px; font-weight: 800; color: #10b981; }
 
 /* Metric cards */
@@ -51,6 +65,7 @@
   gap: 12px;
   margin-top: 16px;
 }
+
 .sp-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
@@ -61,18 +76,34 @@
   flex-direction: column;
   gap: 6px;
 }
-.sp-card-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); font-weight: 700; }
-.sp-card-value { font-size: 20px; font-weight: 800; color: var(--text-heading); }
+
+.sp-card-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.sp-card-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-heading);
+}
+
 .sp-card-sm { font-size: 15px; }
 
 .sp-card-purple { border-left-color: #7c6ff7; }
 .sp-card-purple .sp-card-value { color: #8b7ff9; }
-.sp-card-red    { border-left-color: #f87171; }
-.sp-card-red    .sp-card-value { color: #f87171; }
-.sp-card-amber  { border-left-color: #f59e0b; }
-.sp-card-amber  .sp-card-value { color: #f59e0b; }
-.sp-card-green  { border-left-color: #10b981; }
-.sp-card-green  .sp-card-value { color: #10b981; }
+
+.sp-card-red { border-left-color: #f87171; }
+.sp-card-red .sp-card-value { color: #f87171; }
+
+.sp-card-amber { border-left-color: #f59e0b; }
+.sp-card-amber .sp-card-value { color: #f59e0b; }
+
+.sp-card-green { border-left-color: #10b981; }
+.sp-card-green .sp-card-value { color: #10b981; }
 
 /* Invoice tools */
 .sp-count-pill {
@@ -84,7 +115,14 @@
   padding: 2px 10px;
   border-radius: 20px;
 }
-.sp-inv-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+.sp-inv-tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .sp-auto-wrap { display: flex; gap: 6px; align-items: center; }
 .sp-auto-wrap .ms-input { width: 160px; }
 .sp-search { width: 200px; }
@@ -100,6 +138,7 @@
 .sp-amount { font-weight: 700; text-align: right; }
 
 .sp-days { color: var(--text-secondary); font-size: 11px; }
+
 .sp-days-over {
   color: #f87171;
   font-size: 11px;
@@ -109,9 +148,333 @@
   border-radius: 10px;
 }
 
-@media (max-width: 1100px) {
-  .sp-cards { grid-template-columns: repeat(2, 1fr); }
+/* ============================================================
+   COMPACT SUMMARY + LARGE INVOICE TABLE
+   ============================================================ */
+
+.sp-cards {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  margin-bottom: 8px;
+  width: 100%;
 }
+
+.sp-card {
+  min-height: 76px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  gap: 4px;
+}
+
+.sp-card-label { font-size: 10px; }
+.sp-card-value { font-size: 19px; }
+.sp-card-sm { font-size: 14px; }
+
+/* Outstanding Invoices gets the main visual area */
+.ms-table-card.mt-16:has(.sp-table) {
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  margin-top: 7px !important;
+}
+
+.ms-table-card.mt-16:has(.sp-table) .ms-table-header {
+  min-height: 42px;
+  padding: 7px 10px;
+  flex: 0 0 auto;
+}
+
+.ms-table-card.mt-16:has(.sp-table) .ms-table-wrap {
+  flex: 1 1 auto;
+  min-height: 300px;
+  overflow-x: auto;
+}
+
+.sp-table { min-width: 1050px; }
+
+.sp-table .ms-th {
+  height: 32px;
+  padding: 6px 7px;
+  font-size: 9px;
+}
+
+.sp-table .ms-td {
+  height: 38px;
+  padding: 7px;
+  font-size: 10px;
+}
+
+.sp-table .ms-empty {
+  height: 250px;
+  vertical-align: middle;
+}
+
+.ms-table-card.mt-16:has(.sp-table) .ms-table-footer {
+  min-height: 34px;
+  padding: 7px 10px;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.ms-table-card.mt-16:has(.sp-table) .ms-table-title {
+  font-size: 13px;
+  font-weight: 750;
+}
+
+/* ============================================================
+   SUPPLIER PAYMENT PAGE ONLY
+   Nothing below changes Purchase Entry, Sales Entry, etc.
+   The page is identified by the unique .sp-top-row element.
+   ============================================================ */
+
+@media (min-width: 1201px) {
+  .ms-page:has(.sp-top-row) {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    display: grid;
+    grid-template-columns:
+      minmax(230px, 1.65fr)
+      minmax(145px, 0.95fr)
+      minmax(190px, 1.05fr)
+      minmax(190px, 1.05fr)
+      repeat(5, minmax(105px, 0.72fr));
+    gap: 7px;
+  }
+
+  .ms-page:has(.sp-top-row) > .ms-page-header {
+    grid-column: 1 / -1;
+  }
+
+  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+    display: contents;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row {
+    display: contents;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field {
+    min-width: 0;
+    width: auto;
+    margin: 0;
+    align-self: end;
+    box-sizing: border-box;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(1) { grid-column: 1; }
+  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(2) { grid-column: 2; }
+  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(3) { grid-column: 3; }
+  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(4) { grid-column: 4; }
+
+  /* Hide duplicate green total-outstanding box */
+  .ms-page:has(.sp-top-row) .sp-top-row > .sp-outstanding-box {
+    display: none;
+  }
+
+  /* Put the five metric cards into columns 5-9 */
+  .ms-page:has(.sp-top-row) > .sp-cards {
+    display: contents;
+    width: auto;
+    margin: 0;
+  }
+
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card {
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    min-height: 42px;
+    height: 42px;
+    margin: 0;
+    padding: 4px 6px;
+    border-radius: 7px;
+    gap: 2px;
+    box-sizing: border-box;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(1) { grid-column: 5; }
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(2) { grid-column: 6; }
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(3) { grid-column: 7; }
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(4) { grid-column: 8; }
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(5) { grid-column: 9; }
+
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card .sp-card-label {
+    font-size: 8px;
+    line-height: 1;
+    letter-spacing: .025em;
+    white-space: nowrap;
+  }
+
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card .sp-card-value {
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 750;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Oldest / Latest invoice dates slightly smaller so they never clip */
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(3) .sp-card-value,
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(4) .sp-card-value {
+    font-size: 12px;
+  }
+
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card .sp-card-sm {
+    font-size: 8px;
+  }
+
+  /* Compact input controls */
+  .ms-page:has(.sp-top-row) .sp-top-row .ms-label {
+    font-size: 8px;
+    margin-bottom: 2px;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row .ms-input,
+  .ms-page:has(.sp-top-row) .sp-top-row .ms-select {
+    height: 32px;
+    min-height: 32px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row .sp-toggle {
+    height: 32px;
+    width: 100%;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row .sp-toggle-btn {
+    height: 32px;
+    padding: 5px 6px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  /* Large invoice table — Supplier Payment page only */
+  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    min-height: 400px;
+    margin-top: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) .ms-table-header {
+    min-height: 42px;
+    padding: 7px 10px;
+    flex: 0 0 auto;
+  }
+
+  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) .ms-table-wrap {
+    flex: 1 1 auto;
+    min-height: 300px;
+    overflow-x: auto;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-table {
+    min-width: 1050px;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-table .ms-th {
+    height: 32px;
+    padding: 6px 7px;
+    font-size: 9px;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-table .ms-td {
+    height: 38px;
+    padding: 7px;
+    font-size: 10px;
+  }
+
+  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) .ms-table-footer {
+    min-height: 34px;
+    padding: 7px 10px;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+  }
+}
+
+/* Tablet */
+@media (min-width: 701px) and (max-width: 1200px) {
+  .ms-page:has(.sp-top-row) {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+    display: block;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .ms-page:has(.sp-top-row) > .sp-cards {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 7px;
+  }
+
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card {
+    grid-column: auto;
+    min-width: 0;
+    min-height: 55px;
+    height: auto;
+  }
+}
+
+/* Mobile */
+@media (max-width: 700px) {
+  .ms-page:has(.sp-top-row) {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+    display: block;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .ms-page:has(.sp-top-row) > .sp-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 7px;
+  }
+
+  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card {
+    grid-column: auto;
+    min-width: 0;
+    min-height: 55px;
+    height: auto;
+  }
+}
+.ms-page:has(.sp-top-row) > .ms-form-card.mt-16 {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+}
+
 @media (max-width: 560px) {
-  .sp-cards { grid-template-columns: 1fr; }
+  .ms-page:has(.sp-top-row) > .sp-cards {
+    grid-template-columns: 1fr;
+  }
 }
