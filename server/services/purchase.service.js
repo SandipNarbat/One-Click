@@ -1,5 +1,7 @@
 const prisma = require("../prisma/prisma");
 
+const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+
 // Generates the next purchase number *inside* the given transaction client,
 // so the read-then-write is protected by the transaction. Combined with the
 // unique-constraint retry in createPurchase, this avoids two concurrent
@@ -18,16 +20,6 @@ async function generatePurchaseNo(tx) {
   const lastNumber = Number.isNaN(parsed) ? 0 : parsed;
 
   return `PUR-${String(lastNumber + 1).padStart(4, "0")}`;
-}
-
-// Filters out any IMEI/Serial entries tagged NONE (defensive — the
-// frontend should never send these now that it clears the number on
-// switching to NONE, but this guards against stale drafts/older
-// clients sending a contradictory {trackingType: NONE, trackingNumber: "..."} row.
-function validImeis(imeis) {
-  return (imeis || []).filter(
-    (imei) => imei.trackingType !== "NONE" && imei.trackingNumber
-  );
 }
 
 async function createPurchase(data) {
@@ -52,131 +44,150 @@ async function createPurchase(data) {
 }
 
 async function createPurchaseWithNo(tx, purchaseNo, data) {
-  // Purchase Header
+    // Purchase Header
 
-  const purchase = await tx.purchase.create({
-    data: {
-      purchaseNo,
-
-      type: data.type,
-
-      invoiceNo: data.invoiceNo,
-
-      invoiceDate: new Date(data.invoiceDate),
-
-      receivedDate: data.receivedDate ? new Date(data.receivedDate) : null,
-
-      supplierId: Number(data.supplierId),
-
-      totalItems: data.totalItems || 0,
-
-      totalQty: data.totalQty || 0,
-
-      grossAmount: data.grossAmount,
-
-      discountAmount: data.discountAmount || 0,
-
-      cgstAmount: data.cgstAmount || 0,
-
-      sgstAmount: data.sgstAmount || 0,
-
-      igstAmount: data.igstAmount || 0,
-
-      otherCharges: data.otherCharges || 0,
-
-      netAmount: data.netAmount,
-
-      remarks: data.remarks,
-    },
-  });
-
-  // Purchase Items
-
-  for (const item of data.items) {
-    const purchaseItem = await tx.purchaseItem.create({
+    const purchase = await tx.purchase.create({
       data: {
-        purchaseId: purchase.id,
+        purchaseNo,
 
-        productId: item.productId ? Number(item.productId) : undefined,
+        type: data.type,
 
-        company: item.company,
+        invoiceNo: data.invoiceNo,
 
-        partNo: item.partNo,
+        invoiceDate: new Date(data.invoiceDate),
 
-        barcode: item.barcode,
+        receivedDate: data.receivedDate ? new Date(data.receivedDate) : null,
 
-        productName: item.productName,
+        supplierId: Number(data.supplierId),
 
-        productCategory: item.productCategory || null,
+        totalItems: data.totalItems || 0,
 
-        brand: item.brand,
+        totalQty: data.totalQty || 0,
 
-        model: item.model,
+        grossAmount: data.grossAmount,
 
-        colour: item.colour,
+        discountAmount: data.discountAmount || 0,
 
-        qty: Number(item.qty),
+        cgstAmount: data.cgstAmount || 0,
 
-        purchaseRate: Number(item.purchaseRate),
+        sgstAmount: data.sgstAmount || 0,
 
-        discountPercent: Number(item.discountPercent || 0),
+        igstAmount: data.igstAmount || 0,
 
-        discountAmount: Number(item.discountAmount || 0),
+        otherCharges: data.otherCharges || 0,
 
-        cgstPercent: Number(item.cgstPercent || 0),
+        netAmount: data.netAmount,
 
-        cgstAmount: Number(item.cgstAmount || 0),
-
-        sgstPercent: Number(item.sgstPercent || 0),
-
-        sgstAmount: Number(item.sgstAmount || 0),
-
-        igstPercent: Number(item.igstPercent || 0),
-
-        igstAmount: Number(item.igstAmount || 0),
-
-        gstPercent: Number(item.gstPercent || 0),
-
-        hsnCode: item.hsnCode || null,
-
-        dpAmount: Number(item.dpAmount || 0),
-
-        salePrice: Number(item.salePrice || 0),
-        salesGstPercent: Number(item.salesGstPercent || 0),
-
-        amount: Number(item.amount),
+        remarks: data.remarks,
       },
     });
 
-    // Save IMEIs / Serials — NONE-typed entries are filtered out,
-    // never persisted as a row at all.
-    const imeisToSave = validImeis(item.imeis);
-    if (imeisToSave.length) {
-      await tx.purchaseIMEI.createMany({
-        data: imeisToSave.map((imei) => ({
-          purchaseItemId: purchaseItem.id,
-          trackingType: imei.trackingType || "IMEI",
-          trackingNumber: imei.trackingNumber,
-        })),
-      });
-    }
+    // ── Post to Supplier Ledger ──────────────────────────────
+    // The purchase increases what we owe the supplier — a CREDIT entry.
+    // This was the missing half of the ledger: supplierPayment.service.js
+    // only ever posted PAYMENT/PAYMENT_REVERSAL entries (debits), so every
+    // supplier's printed ledger showed payments with no corresponding
+    // purchase liability, making balances look backwards (Dr. instead of
+    // Cr.). Same table/shape as the payment-side entries, just credit
+    // instead of debit.
+    await tx.supplierLedger.create({
+      data: {
+        supplierId: Number(data.supplierId),
+        date: new Date(data.invoiceDate),
+        voucherNo: purchaseNo,
+        voucherType: "PURCHASE",
+        referenceId: purchase.id,
+        debit: 0,
+        credit: round2(data.netAmount),
+        particulars: `No. ${data.invoiceNo} Rs.${round2(data.netAmount)}\nTo Purchase Account`,
+        remarks: null,
+      },
+    });
 
-    // Stock Ledger (only if product is linked)
-    if (item.productId) {
-      await tx.stockLedger.create({
+    // Purchase Items
+
+    for (const item of data.items) {
+      const purchaseItem = await tx.purchaseItem.create({
         data: {
-          productId: Number(item.productId),
-          transactionType: "PURCHASE",
-          transactionNo: purchaseNo,
-          qtyIn: Number(item.qty),
-          qtyOut: 0,
-          rate: Number(item.purchaseRate),
+          purchaseId: purchase.id,
+
+          productId: item.productId ? Number(item.productId) : undefined,
+
+          company: item.company,
+
+          partNo: item.partNo,
+
+          barcode: item.barcode,
+
+          productName: item.productName,
+
+          brand: item.brand,
+
+          model: item.model,
+
+          colour: item.colour,
+
+          qty: Number(item.qty),
+
+          purchaseRate: Number(item.purchaseRate),
+
+          discountPercent: Number(item.discountPercent || 0),
+
+          discountAmount: Number(item.discountAmount || 0),
+
+          cgstPercent: Number(item.cgstPercent || 0),
+
+          cgstAmount: Number(item.cgstAmount || 0),
+
+          sgstPercent: Number(item.sgstPercent || 0),
+
+          sgstAmount: Number(item.sgstAmount || 0),
+
+          igstPercent: Number(item.igstPercent || 0),
+
+          igstAmount: Number(item.igstAmount || 0),
+
+          gstPercent: Number(item.gstPercent || 0),
+
+          hsnCode: item.hsnCode || null,
+
+          dpAmount: Number(item.dpAmount || 0),
+
+          salePrice: Number(item.salePrice || 0),
+          salesGstPercent: Number(item.salesGstPercent || 0),
+
+          amount: Number(item.amount),
         },
       });
-    }
-  }
 
-  return purchase;
+      // Save IMEIs
+
+      if (item.imeis?.length) {
+        await tx.purchaseIMEI.createMany({
+          data: item.imeis.map((imei) => ({
+            purchaseItemId: purchaseItem.id,
+            trackingType: imei.trackingType || "IMEI",
+            trackingNumber: imei.trackingNumber, // trackingNumber
+          })),
+        });
+      }
+
+      // Stock Ledger (only if product is linked)
+      if (item.productId) {
+        await tx.stockLedger.create({
+          data: {
+            productId: Number(item.productId),
+            transactionType: "PURCHASE",
+            transactionNo: purchaseNo,
+            qtyIn: Number(item.qty),
+            qtyOut: 0,
+            rate: Number(item.purchaseRate),
+          },
+        });
+      }
+    }
+
+    return purchase;
 }
 
 // Get All Purchases
@@ -256,6 +267,16 @@ async function deletePurchase(id) {
       },
     });
 
+    // Delete the Supplier Ledger entry this purchase posted on creation —
+    // otherwise the supplier's ledger keeps a liability for a purchase
+    // that no longer exists.
+    await tx.supplierLedger.deleteMany({
+      where: {
+        voucherType: "PURCHASE",
+        referenceId: id,
+      },
+    });
+
     // Delete Purchase
 
     await tx.purchase.delete({
@@ -305,6 +326,27 @@ async function updatePurchase(id, data) {
       },
     });
 
+    // Keep the Supplier Ledger in sync — delete the old CREDIT entry and
+    // post a fresh one with whatever the edit actually saved (amount,
+    // date, or even a changed supplier). Same delete-and-recreate pattern
+    // already used above for the stock ledger.
+    await tx.supplierLedger.deleteMany({
+      where: { voucherType: "PURCHASE", referenceId: id },
+    });
+    await tx.supplierLedger.create({
+      data: {
+        supplierId: Number(data.supplierId),
+        date: new Date(data.invoiceDate),
+        voucherNo: existingPurchase.purchaseNo,
+        voucherType: "PURCHASE",
+        referenceId: id,
+        debit: 0,
+        credit: round2(data.netAmount),
+        particulars: `No. ${data.invoiceNo} Rs.${round2(data.netAmount)}\nTo Purchase Account`,
+        remarks: null,
+      },
+    });
+
     // Re-create items
     if (data.items?.length) {
       for (const item of data.items) {
@@ -316,7 +358,6 @@ async function updatePurchase(id, data) {
             partNo: item.partNo,
             barcode: item.barcode,
             productName: item.productName,
-            productCategory: item.productCategory || null,
             brand: item.brand,
             model: item.model,
             colour: item.colour,
@@ -339,13 +380,12 @@ async function updatePurchase(id, data) {
           },
         });
 
-        const imeisToSave = validImeis(item.imeis);
-        if (imeisToSave.length) {
+        if (item.imeis?.length) {
           await tx.purchaseIMEI.createMany({
-            data: imeisToSave.map((imei) => ({
+            data: item.imeis.map((imei) => ({
               purchaseItemId: purchaseItem.id,
               trackingType: imei.trackingType || "IMEI",
-              trackingNumber: imei.trackingNumber,
+              trackingNumber: imei.trackingNumber,// trackingNumber
             })),
           });
         }

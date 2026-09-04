@@ -65,6 +65,7 @@ model Customer {
 
   // Relations
   sales Sale[]
+  saleReturns SaleReturn[]  
 
   @@map("customers")
 }
@@ -280,6 +281,8 @@ model Sale {
   updatedAt       DateTime     @updatedAt
 
   saleItems       SaleItem[]
+  saleReturns SaleReturn[]
+
 
   @@map("sales")
 }
@@ -320,6 +323,9 @@ model SaleItem {
   createdAt       DateTime    @default(now())
 
   imeis           SaleIMEI[]
+  returnedQty  Float @default(0)     // NEW — running total already returned
+  returnItems  SaleReturnItem[]
+
 
   @@map("sale_items")
 }
@@ -336,6 +342,7 @@ model SaleIMEI {
   trackingNumber String
 
   createdAt      DateTime @default(now())
+  returnRecords SaleReturnIMEI[]
 
   @@map("sale_imeis")
 }
@@ -650,6 +657,98 @@ model PurchaseReturnIMEI {
   purchaseImei   PurchaseIMEI       @relation(fields: [purchaseImeiId], references: [id])
 }
 
+
+//// ---------------------------------------------------------
+// SALES RETURN 
+// ---------------------------------------------------------
+model SaleReturn {
+  id              Int              @id @default(autoincrement())
+  creditNoteNo    String           @unique
+  saleId          Int
+  sale            Sale             @relation(fields: [saleId], references: [id])
+
+  customerId      Int?
+  customer        Customer?        @relation(fields: [customerId], references: [id])
+
+  returnType      String           @default("CREDIT_NOTE") // CREDIT_NOTE | CASH_REFUND
+  reason          String
+  notes           String?
+
+  // Manual, ad-hoc adjustment — matches the "Price Protection" field seen
+  // in the reference software (mobile retailers sometimes credit the
+  // difference if a price dropped after the original sale). This is a
+  // flat manual amount, NOT computed — no automatic price-protection
+  // rules engine exists. Subtracts from netAmount.
+  priceProtection Float            @default(0)
+
+  grossAmount     Float            @default(0)
+  discountAmount  Float            @default(0)
+  cgstAmount      Float            @default(0)
+  sgstAmount      Float            @default(0)
+  igstAmount      Float            @default(0)
+  netAmount       Float            @default(0)
+
+  status          String           @default("COMPLETED")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  returnItems     SaleReturnItem[]
+
+  @@map("sale_returns")
+}
+
+
+model SaleReturnItem {
+  id              Int                 @id @default(autoincrement())
+  returnId        Int
+  return          SaleReturn          @relation(fields: [returnId], references: [id])
+
+  saleItemId      Int
+  saleItem        SaleItem            @relation(fields: [saleItemId], references: [id])
+
+  returnQty       Float               @default(1)
+  price           Float
+
+  discountPercent Float               @default(0)
+  discountAmount  Float               @default(0)
+
+  cgstPercent     Float               @default(0)
+  cgstAmount      Float               @default(0)
+  sgstPercent     Float               @default(0)
+  sgstAmount      Float               @default(0)
+  igstPercent     Float               @default(0)
+  igstAmount      Float               @default(0)
+
+  amount          Float
+  createdAt       DateTime            @default(now())
+
+  returnImeis     SaleReturnIMEI[]
+
+  @@map("sale_return_items")
+}
+
+model SaleReturnIMEI {
+  id             Int            @id @default(autoincrement())
+  returnItemId   Int
+  returnItem     SaleReturnItem @relation(fields: [returnItemId], references: [id])
+
+  // Links back to the exact unit being returned, so its PurchaseIMEI
+  // status can flip back to "available" — same mechanism sale.service.js
+  // already uses in reverse when a sale is created.
+  saleImeiId     Int?
+  saleImei       SaleIMEI?      @relation(fields: [saleImeiId], references: [id])
+
+  trackingType   TrackingType   @default(IMEI)
+  trackingNumber String
+
+  createdAt      DateTime       @default(now())
+
+  @@map("sale_return_imeis")
+}
+
+
+
+
 // ---------------------------------------------------------
 // SUPPLIER PAYMENT (HEADER)
 // ---------------------------------------------------------
@@ -725,7 +824,7 @@ model VoucherSequence {
 }
 
 // ---------------------------------------------------------
-// SUPPLIER LEDGER — NEW MODEL (did not exist in your schema)
+// SUPPLIER LEDGER — NEW MODEL 
 // ---------------------------------------------------------
 
 model SupplierLedger {
@@ -751,3 +850,5 @@ model SupplierLedger {
   @@index([supplierId, date])
   @@map("supplier_ledger")
 }
+
+
