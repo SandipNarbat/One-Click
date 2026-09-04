@@ -230,6 +230,24 @@ const modules = [
     ),
     route: '/utilities',
     color: '#f687b3',
+  }
+  ,
+  {
+    id: 'buyBack',
+    label: 'Buy Back',
+    icon: (
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="6" y="2" width="12" height="20" rx="2"/>
+        <line x1="10" y1="5" x2="14" y2="5"/>
+        <circle cx="12" cy="18" r="0.75" fill="currentColor"/>
+        <path d="M9 11.5a3 3 0 0 1 5.2-1.5L15 11"/>
+        <polyline points="15 8 15 11 12 11"/>
+        <path d="M15 13.5a3 3 0 0 1-5.2 1.5L9 14"/>
+        <polyline points="9 17 9 14 12 14"/>
+      </svg>
+    ),
+    route: '/buyBack',
+    color: '#34d399',
   },
   {
     id: 'exit',

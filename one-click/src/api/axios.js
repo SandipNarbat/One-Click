@@ -222,4 +222,15 @@ export const supplierPaymentAPI = {
   getPrint:        (id)                => api.get(`/supplier-payment/${id}/print`),
 };
 
+// ── BuyBack API ──────────────────────────────
+export const buybackAPI = {
+  getAll:     (params)    => api.get('/buyback', { params }),
+  getById:    (id)        => api.get(`/buyback/${id}`),
+  getSummary: ()          => api.get('/buyback/summary'),
+  create:     (data)      => api.post('/buyback', data),
+  update:     (id, data)  => api.put(`/buyback/${id}`, data),
+  sell:       (id, data)  => api.post(`/buyback/${id}/sell`, data),
+  cancel:     (id)        => api.post(`/buyback/${id}/cancel`),
+};
+
 export default api;
