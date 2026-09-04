@@ -76,6 +76,90 @@ export default function PurchaseMaster() {
   const productRef = useRef(null);
   const imeiRef = useRef(null);
   const itemFormRef = useRef(null);
+  const pageRef = useRef(null);
+
+  // Global keyboard navigation for this page:
+  // Enter behaves like Tab and moves to the next editable field.
+  // Shift+Enter is left available for future previous-field navigation.
+  // Buttons, read-only fields, textareas, and fields with their own Enter
+  // action are intentionally excluded.
+  useEffect(() => {
+    const container = pageRef.current;
+    if (!container) return;
+
+    const handleEnterNavigation = (e) => {
+      if (e.key !== 'Enter') return;
+
+      const target = e.target;
+
+      // Keep modifier shortcuts and explicit/custom Enter actions untouched.
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      if (target?.dataset?.enterAction === 'custom') return;
+
+      // Never turn Enter into navigation when the user is activating a button.
+      if (
+        target.tagName === 'BUTTON' ||
+        target.closest('button') ||
+        target.tagName === 'TEXTAREA'
+      ) {
+        return;
+      }
+
+      // Only navigate from supported form controls.
+      const isSupportedField =
+        target.tagName === 'INPUT' ||
+        target.tagName === 'SELECT';
+
+      if (!isSupportedField) return;
+
+      // Checkboxes/radios/file inputs should keep their native Enter behavior.
+      if (
+        target.tagName === 'INPUT' &&
+        ['checkbox', 'radio', 'file', 'hidden', 'button', 'submit', 'reset'].includes(
+          target.type
+        )
+      ) {
+        return;
+      }
+
+      const fields = Array.from(
+        container.querySelectorAll(
+          'input:not([disabled]):not([readonly]), ' +
+          'select:not([disabled]), ' +
+          'textarea:not([disabled]):not([readonly])'
+        )
+      ).filter((field) => {
+        const style = window.getComputedStyle(field);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      });
+
+      const currentIndex = fields.indexOf(target);
+      if (currentIndex === -1) return;
+
+      const nextField = fields[currentIndex + 1];
+
+      if (nextField) {
+        e.preventDefault();
+
+        nextField.focus();
+
+        // Select the current value for text/number inputs so the next value
+        // can be typed immediately. Do not do this for selects.
+        if (
+          nextField.tagName === 'INPUT' &&
+          typeof nextField.select === 'function'
+        ) {
+          nextField.select();
+        }
+      }
+    };
+
+    container.addEventListener('keydown', handleEnterNavigation);
+
+    return () => {
+      container.removeEventListener('keydown', handleEnterNavigation);
+    };
+  }, []);
 
   const today = new Date().toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
@@ -471,7 +555,7 @@ export default function PurchaseMaster() {
         <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>
       )}
 
-      <div className="ms-page">
+      <div className="ms-page" ref={pageRef}>
 
         {/* ── Page Header ───────────────────────── */}
         <div className="ms-page-header">
@@ -487,6 +571,7 @@ export default function PurchaseMaster() {
                 placeholder="Pur..Id"
                 value={openId}
                 onChange={e => setOpenId(e.target.value)}
+                data-enter-action="custom"
                 onKeyDown={e => e.key === 'Enter' && handleOpenById()} />
               <button className="ms-btn ms-btn-edit" onClick={handleOpenById} disabled={loading}>OPEN</button>
             </div>
@@ -498,80 +583,122 @@ export default function PurchaseMaster() {
           </div>
         </div>
 
-        {/* ── Purchase Header Form ──────────────── */}
-        <div className="ms-form-card">
-          <div className="pm-section-label">PURCHASE HEADER</div>
+        {/* ── Purchase Header — 3-column card layout ──────────── */}
+        <div className="pm-header-grid">
 
-          <div className="ms-row">
-            <div className="ms-field pm-field-narrow">
-              <label className="ms-label">PURCHASE NO</label>
-              <input className="ms-input ms-input-disabled"
-                value={selected ? selected.purchaseNo : 'AUTO'} readOnly />
-            </div>
-            <div className="ms-field pm-field-narrow">
-              <label className="ms-label">TYPE</label>
-              <select className="ms-select" name="type" value={form.type} onChange={handleChange}>
-                <option value="">Select</option>
-                <option value="NEW">NEW</option>
-              </select>
-            </div>
-            <div className="ms-field">
-              <label className="ms-label">INVOICE NO {form.billType === 'GST' ? '*' : ''}</label>
-              <input className="ms-input" name="invoiceNo" value={form.invoiceNo}
-                onChange={handleChange} placeholder={form.billType === 'GST' ? 'INV-0001' : 'Optional for Non-GST'} />
-            </div>
-            <div className="ms-field">
-              <label className="ms-label">INVOICE DATE *</label>
-              <input className="ms-input" name="invoiceDate" type="date"
-                value={form.invoiceDate} onChange={handleChange} />
-            </div>
-            <div className="ms-field">
-              <label className="ms-label">RECEIVED DATE</label>
-              <input className="ms-input" name="receivedDate" type="date"
-                value={form.receivedDate} onChange={handleChange} />
+          {/* Purchase Details card */}
+          <div className="ms-form-card pm-card">
+            <div className="pm-section-label">PURCHASE DETAILS</div>
+            <div className="pm-card-field-list">
+              <div className="ms-field">
+                <label className="ms-label">PURCHASE NO</label>
+                <input className="ms-input ms-input-disabled"
+                  value={selected ? selected.purchaseNo : 'AUTO'} readOnly />
+              </div>
+              <div className="ms-field">
+                <label className="ms-label">TYPE</label>
+                <select className="ms-select" name="type" value={form.type} onChange={handleChange}>
+                  <option value="">Select</option>
+                  <option value="NEW">NEW</option>
+                </select>
+              </div>
+              <div className="ms-field">
+                <label className="ms-label">INVOICE NO {form.billType === 'GST' ? '*' : ''}</label>
+                <input className="ms-input" name="invoiceNo" value={form.invoiceNo}
+                  onChange={handleChange} placeholder={form.billType === 'GST' ? 'INV-0001' : 'Optional for Non-GST'} />
+              </div>
+              <div className="ms-field">
+                <label className="ms-label">INVOICE DATE *</label>
+                <input className="ms-input" name="invoiceDate" type="date"
+                  value={form.invoiceDate} onChange={handleChange} />
+              </div>
+              <div className="ms-field">
+                <label className="ms-label">RECEIVED DATE</label>
+                <input className="ms-input" name="receivedDate" type="date"
+                  value={form.receivedDate} onChange={handleChange} />
+              </div>
             </div>
           </div>
 
-          <div className="ms-row">
-            <div className="ms-field flex-2">
-              <label className="ms-label">SUPPLIER *</label>
-              <select className="ms-select" name="supplierId" value={form.supplierId}
-                onChange={handleSupplierChange}>
-                <option value="">Select Supplier</option>
-                {suppliers.map(s => (
-                  <option key={s.id} value={s.id}>{s.supplierId} — {s.supplierName}</option>
-                ))}
+          {/* Supplier Details card */}
+          <div className="ms-form-card pm-card">
+            <div className="pm-section-label">SUPPLIER DETAILS</div>
+            <div className="pm-card-field-list">
+              <div className="ms-field">
+                <label className="ms-label">SUPPLIER *</label>
+                <select className="ms-select" name="supplierId" value={form.supplierId}
+                  onChange={handleSupplierChange}>
+                  <option value="">Select Supplier</option>
+                  {suppliers.map(s => (
+                    <option key={s.id} value={s.id}>{s.supplierId} — {s.supplierName}</option>
+                  ))}
 
-                <option value={SUPPLIER_ADD_NEW}>+ Add New Supplier</option>
-              </select>
-
-              <div className="ms-field pm-field-narrow">
+                  <option value={SUPPLIER_ADD_NEW}>+ Add New Supplier</option>
+                </select>
+              </div>
+              <div className="ms-field">
+                <label className="ms-label">GST</label>
+                <input className="ms-input" value={selectedSupplier?.gstTin || "----"} readOnly />
+              </div>
+              <div className="ms-field">
                 <label className="ms-label">BILL TYPE *</label>
                 <div className="pm-idtype-toggle">
-
-
-{/* ms-btn ms-btn-clear */}
-                  <button type="button"  
+                  <button type="button"
                     className={`ms-btn ms-btn-clear ${form.billType === 'GST' ? 'pm-idtype-active' : ''}`}
                     onClick={() => setForm(f => ({ ...f, billType: 'GST' }))}>
                     GST Bill
                   </button>
-                  
 
                   <button type="button"
                     className={`ms-btn ms-btn-clear ${form.billType === 'NON_GST' ? 'pm-idtype-active' : ''}`}
                     onClick={() => setForm(f => ({ ...f, billType: 'NON_GST' }))}>
                     Non-GST Bill
                   </button>
-
                 </div>
               </div>
             </div>
-            <div className="ms-field flex-2">
-              <label className="ms-label">GST</label>
-              <input className="ms-input" value={selectedSupplier?.gstTin || "----"} readOnly />
+          </div>
+
+          {/* Summary card — same computed totals as before, now shown
+              as a running summary panel instead of a separate bottom
+              section. Other Charges is still the one live input. */}
+          <div className="ms-form-card pm-card pm-card-summary">
+            <div className="pm-section-label">SUMMARY</div>
+            <div className="pm-summary-list">
+              <div className="pm-summary-row">
+                <span className="pm-summary-label">Items Total</span>
+                <span className="pm-summary-value">₹{fmt(grossAmount)}</span>
+              </div>
+              <div className="pm-summary-row">
+                <span className="pm-summary-label">Discount</span>
+                <span className="pm-summary-value pm-val-discount">−₹{fmt(totalDiscount)}</span>
+              </div>
+              <div className="pm-summary-row">
+                <span className="pm-summary-label">CGST</span>
+                <span className="pm-summary-value">₹{fmt(form.billType === 'GST' ? totalCgst : 0)}</span>
+              </div>
+              <div className="pm-summary-row">
+                <span className="pm-summary-label">SGST</span>
+                <span className="pm-summary-value">₹{fmt(form.billType === 'GST' ? totalSgst : 0)}</span>
+              </div>
+              <div className="pm-summary-row">
+                <span className="pm-summary-label">IGST</span>
+                <span className="pm-summary-value">₹{fmt(form.billType === 'GST' ? totalIgst : 0)}</span>
+              </div>
+              <div className="pm-summary-row pm-summary-row-input">
+                <span className="pm-summary-label">Other Charges</span>
+                <input className="ms-input m-0 pm-summary-input" name="otherCharges" type="number"
+                  value={form.otherCharges} onChange={handleChange} placeholder="0.00" />
+              </div>
+              {/* <div className="pm-summary-row pm-summary-total">
+                <span className="pm-summary-label">Grand Total</span>
+                <span className="pm-summary-value pm-val-net">
+                  ₹{fmt(form.billType === 'GST' ? netAmount : grossAmount - totalDiscount + otherCharges)}
+                </span>
+              </div> */}
             </div>
           </div>
+
         </div>
 
         {/* ── Purchase Items (single reusable entry form) ── */}
@@ -625,12 +752,6 @@ export default function PurchaseMaster() {
                       ref={barcodeRef}
                       value={draftItem.barcode}
                       onChange={e => handleDraftChange('barcode', e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          productRef.current?.focus();
-                        }
-                      }}
                       placeholder="Scan or enter barcode..." />
 
                     <button className="pm-scan-btn" title="Click then scan"
@@ -859,7 +980,7 @@ export default function PurchaseMaster() {
 
 
         {/* ── Item List (compact summary table) ─── */}
-        <div className="ms-table-card mt-16">
+        <div className="ms-table-card mt-16 pm-itemlist-card">
           <div className="ms-table-header">
             <span className="ms-table-title">Item List ({items.length})</span>
           </div>
@@ -928,50 +1049,12 @@ export default function PurchaseMaster() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                ))} 
               </tbody>
             </table>
           </div>
         </div>
 
-
-        {/* ── Amount Details (auto-computed) ────── */}
-        <div className="ms-form- mt-16">
-          <div className="pm-section-label">AMOUNT DETAILS</div>
-          <div className="pm-amount-grid">
-            <div className="pm-amount-field">
-              <label className="pm-amount-label">GROSS AMOUNT</label>
-              <div className="pm-amount-value">₹{fmt(grossAmount)}</div>
-            </div>
-            <div className="pm-amount-field">
-              <label className="pm-amount-label">TOTAL DISCOUNT</label>
-              <div className="pm-amount-value pm-val-discount">−₹{fmt(totalDiscount)}</div>
-            </div>
-            <div className="pm-amount-field">
-              <label className="pm-amount-label">CGST</label>
-              <div className="pm-amount-value">₹{fmt(form.billType === 'GST' ? totalCgst : 0)}</div>
-            </div>
-            <div className="pm-amount-field">
-              <label className="pm-amount-label">SGST</label>
-              <div className="pm-amount-value">₹{fmt(form.billType === 'GST' ? totalSgst : 0)}</div>
-            </div>
-            <div className="pm-amount-field">
-              <label className="pm-amount-label">IGST</label>
-              <div className="pm-amount-value">₹{fmt(form.billType === 'GST' ? totalIgst : 0)}</div>
-            </div>
-            <div className="pm-amount-field">
-              <label className="pm-amount-label">OTHER CHARGES</label>
-              <input className="ms-input m-0" name="otherCharges" type="number"
-                value={form.otherCharges} onChange={handleChange} placeholder="0.00" />
-            </div>
-            <div className="pm-amount-field pm-net-field">
-              <label className="pm-amount-label">NET AMOUNT</label>
-              <div className="pm-amount-value pm-val-net">
-                ₹{fmt(form.billType === 'GST' ? netAmount : grossAmount - totalDiscount + otherCharges)}
-              </div>
-            </div>
-          </div>
-        </div>
 
         {/* ── Action Bar ────────────────────────── */}
         <div className="ms-action-bar">

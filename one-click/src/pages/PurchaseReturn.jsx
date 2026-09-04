@@ -486,7 +486,7 @@ export default function PurchaseReturn() {
         </div>
 
         {/* ── All returns ── */}
-        <div className="ms-table-card mt-16">
+        {/* <div className="ms-table-card mt-16">
           <div className="ms-table-header">
             <span className="ms-table-title">Purchase Returns ({returns.length})</span>
             <button className="ms-btn ms-btn-print" onClick={() => window.print()}>PRINT</button>
@@ -520,7 +520,7 @@ export default function PurchaseReturn() {
             </table>
           </div>
           <div className="ms-table-footer">Showing {returns.length} record{returns.length !== 1 ? 's' : ''}</div>
-        </div>
+        </div> */}
       </div>
 
       {/* ── Print report (returns list) ── */}

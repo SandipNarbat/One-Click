@@ -106,6 +106,7 @@ export default function SalesEntry() {
   const imeiRef = useRef(null);
   const openIdRef = useRef(null);
   const customerNameRef = useRef(null);
+  const pageRef = useRef(null);
 
   const today = new Date().toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
@@ -657,6 +658,86 @@ export default function SalesEntry() {
     navigate(`/sales/entry/${openId.trim()}`);
   };
 
+  // Global keyboard navigation:
+  // Enter behaves like Tab and moves to the next editable input/select.
+  // Existing fields with a custom Enter action (barcode/IMEI lookup and
+  // Open Sale by ID) are marked with data-enter-action="custom" so their
+  // current behavior is preserved.
+  useEffect(() => {
+    const container = pageRef.current;
+    if (!container) return;
+
+    const handleEnterNavigation = (e) => {
+      if (e.key !== 'Enter') return;
+
+      const target = e.target;
+
+      // Keep modifier shortcuts and explicit custom Enter actions untouched.
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      if (target?.dataset?.enterAction === 'custom') return;
+
+      // Buttons and textareas keep their normal Enter behavior.
+      if (
+        target.tagName === 'BUTTON' ||
+        target.closest('button') ||
+        target.tagName === 'TEXTAREA'
+      ) {
+        return;
+      }
+
+      const isSupportedField =
+        target.tagName === 'INPUT' ||
+        target.tagName === 'SELECT';
+
+      if (!isSupportedField) return;
+
+      // Don't hijack checkbox/radio/file/button-like inputs.
+      if (
+        target.tagName === 'INPUT' &&
+        ['checkbox', 'radio', 'file', 'hidden', 'button', 'submit', 'reset'].includes(
+          target.type
+        )
+      ) {
+        return;
+      }
+
+      const fields = Array.from(
+        container.querySelectorAll(
+          'input:not([disabled]):not([readonly]), ' +
+          'select:not([disabled]), ' +
+          'textarea:not([disabled]):not([readonly])'
+        )
+      ).filter((field) => {
+        const style = window.getComputedStyle(field);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      });
+
+      const currentIndex = fields.indexOf(target);
+      if (currentIndex === -1) return;
+
+      const nextField = fields[currentIndex + 1];
+
+      if (nextField) {
+        e.preventDefault();
+        nextField.focus();
+
+        // Select existing value for normal text/number inputs.
+        if (
+          nextField.tagName === 'INPUT' &&
+          typeof nextField.select === 'function'
+        ) {
+          nextField.select();
+        }
+      }
+    };
+
+    container.addEventListener('keydown', handleEnterNavigation);
+
+    return () => {
+      container.removeEventListener('keydown', handleEnterNavigation);
+    };
+  }, []);
+
   // ── Keyboard shortcuts: F2 Save, F3 New, F4 Scan, F5 Party Search,
   // F8 Delete Item, F9 Print, F12 Configure ──────────────────────
   useEffect(() => {
@@ -707,7 +788,7 @@ export default function SalesEntry() {
         <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>
       )}
 
-      <div className="ms-page">
+      <div className="ms-page" ref={pageRef}>
 
         {/* ── Page Header ───────────────────────── */}
         <div className="ms-page-header">
@@ -725,6 +806,7 @@ export default function SalesEntry() {
                 placeholder="Open Sale by ID…"
                 value={openId}
                 onChange={e => setOpenId(e.target.value)}
+                data-enter-action="custom"
                 onKeyDown={e => e.key === 'Enter' && handleOpenById()} />
               <button className="ms-btn ms-btn-edit" onClick={handleOpenById} disabled={loading}>OPEN</button>
             </div>
@@ -910,6 +992,7 @@ export default function SalesEntry() {
                     className="se-scan-input"
                     value={scanValue}
                     onChange={e => setScanValue(e.target.value)}
+                    data-enter-action="custom"
                     onKeyDown={e => {
                       if (e.key === 'Enter') { e.preventDefault(); handleScanSubmit(); }
                       if (e.key === 'Escape') { setScanValue(''); setScanSuggestions([]); }
@@ -995,7 +1078,6 @@ export default function SalesEntry() {
                           ref={itemNameRef}
                           value={draftItem.itemName}
                           onChange={e => handleDraftChange('itemName', e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); qtyRef.current?.focus(); qtyRef.current?.select(); } }}
                           placeholder="Manual item name (fallback)…" list="item-dl" />
                         <datalist id="item-dl">
                           {products.map(p => <option key={p.id} value={p.productName} />)}
@@ -1012,8 +1094,7 @@ export default function SalesEntry() {
                           ref={qtyRef}
                           value={draftItem.qty}
                           disabled={draftItem.trackingType !== 'NONE'}
-                          onChange={e => handleDraftChange('qty', e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); rateRef.current?.focus(); rateRef.current?.select(); } }} />
+                          onChange={e => handleDraftChange('qty', e.target.value)} />
                       </td>
 
                       {/* Purchase Price — reference only, auto-filled from the
@@ -1032,8 +1113,7 @@ export default function SalesEntry() {
                           type="number"
                           ref={rateRef}
                           value={draftItem.price}
-                          onChange={e => handleDraftChange('price', e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); discRef.current?.focus(); discRef.current?.select(); } }} />
+                          onChange={e => handleDraftChange('price', e.target.value)} />
                       </td>
 
                       {/* Amount / Final Rate — type the total you want to
@@ -1050,8 +1130,7 @@ export default function SalesEntry() {
                         <input className="ms-input m-0 se-cell-input se-cell-center" type="number" min="0" max="100"
                           ref={discRef}
                           value={draftItem.discountPercent}
-                          onChange={e => handleDraftChange('discountPercent', e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); gstRef.current?.focus(); gstRef.current?.select(); } }} />
+                          onChange={e => handleDraftChange('discountPercent', e.target.value)} />
                         <label className="se-scheme-toggle">
                           <input type="checkbox"
                             checked={draftItem.applyScheme}
@@ -1071,6 +1150,7 @@ export default function SalesEntry() {
                           value={draftItem.gstPercent}
                           disabled={draftItem.taxType === 'Exempt'}
                           onChange={e => handleDraftChange('gstPercent', e.target.value)}
+                          data-enter-action="custom"
                           onKeyDown={e => {
                             if (e.key === 'Enter') {
                               e.preventDefault();
@@ -1094,6 +1174,7 @@ export default function SalesEntry() {
                           </select>
                           <input className="ms-input m-0 se-cell-input"
                             ref={imeiRef}
+                            data-enter-action="custom"
                             value={draftItem.trackingNumber}
                             onChange={e => {
                               const val = e.target.value;
