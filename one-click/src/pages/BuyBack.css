@@ -1,0 +1,415 @@
+/* one-click/src/pages/BuyBack.css */
+
+/* ── Summary cards ────────────────────────────── */
+.bb-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.bb-summary-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.bb-summary-card:hover {
+  border-color: var(--border-button);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.bb-summary-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bb-summary-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-filter-bar{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  gap : 12px;
+  width: 50%;
+}
+
+.bb-summary-card.bb-card-available .bb-summary-value { color: #22d3ee; }
+.bb-summary-card.bb-card-sold .bb-summary-value { color: #a78bfa; }
+.bb-summary-card.bb-card-cost .bb-summary-value { color: #f59e0b; }
+.bb-summary-card.bb-card-revenue .bb-summary-value { color: #34d399; }
+.bb-summary-card.bb-card-profit .bb-summary-value { color: #10b981; }
+.bb-summary-card.bb-card-loss .bb-summary-value { color: #f87171; }
+.bb-summary-card.bb-card-net .bb-summary-value { color: #6366f1; }
+
+/* ── Filter section ───────────────────────────── */
+.bb-filter-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.bb-filter-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+}
+
+/* ── Status badges ────────────────────────────── */
+.bb-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bb-badge-available {
+  background: rgba(34, 211, 238, 0.12);
+  color: #22d3ee;
+}
+
+.bb-badge-sold {
+  background: rgba(167, 139, 250, 0.12);
+  color: #a78bfa;
+}
+
+.bb-badge-cancelled {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+
+/* ── Profit/Loss indicators ───────────────────── */
+.bb-profit {
+  color: #10b981;
+  font-weight: 700;
+}
+
+.bb-loss {
+  color: #f87171;
+  font-weight: 700;
+}
+
+.bb-na {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* ── Action buttons in table ──────────────────── */
+.bb-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.bb-act-btn {
+  padding: 5px 10px;
+  border-radius: 5px;
+  border: none;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-family: inherit;
+  transition: opacity 0.15s;
+  white-space: nowrap;
+}
+
+.bb-act-btn:hover { opacity: 0.85; }
+.bb-act-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.bb-act-view {
+  background: rgba(99, 102, 241, 0.12);
+  color: #818cf8;
+}
+
+.bb-act-sell {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+
+.bb-act-cancel {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+
+.bb-act-edit {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+
+/* ── Modal overlay ────────────────────────────── */
+.bb-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 40px 20px;
+  overflow-y: auto;
+  backdrop-filter: blur(4px);
+  animation: bb-fadeIn 0.2s ease;
+}
+
+@keyframes bb-fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.bb-modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 780px;
+  padding: 28px;
+  animation: bb-slideUp 0.25s ease;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+
+.bb-modal-lg {
+  max-width: 900px;
+}
+
+@keyframes bb-slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.bb-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.bb-modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.bb-modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+
+.bb-modal-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-heading);
+}
+
+/* ── Form sections inside modal ───────────────── */
+.bb-form-section {
+  margin-bottom: 18px;
+}
+
+.bb-form-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.bb-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.bb-form-grid-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.bb-form-grid-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.bb-form-full {
+  grid-column: 1 / -1;
+}
+
+.bb-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+/* ── View detail sections ─────────────────────── */
+.bb-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 20px;
+}
+
+.bb-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bb-detail-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bb-detail-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.bb-detail-value.bb-big {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+/* ── Customer search dropdown ─────────────────── */
+.bb-cust-search-wrap {
+  position: relative;
+}
+
+.bb-cust-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  margin-top: 4px;
+}
+
+.bb-cust-option {
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color);
+  transition: background 0.1s;
+}
+
+.bb-cust-option:last-child {
+  border-bottom: none;
+}
+
+.bb-cust-option:hover {
+  background: var(--bg-hover);
+}
+
+.bb-cust-option-id {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-left: 6px;
+}
+
+.bb-cust-selected {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.bb-cust-remove {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 4px;
+}
+
+.bb-cust-remove:hover {
+  color: #f87171;
+}
+
+/* ── Responsive ───────────────────────────────── */
+@media (max-width: 768px) {
+  .bb-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .bb-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bb-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bb-modal {
+    padding: 20px;
+    margin: 10px;
+  }
+}
+
+.ms-page-header-wrapper{
+  display: flex;
+  padding-top: 20px;
+  gap: 20px;
+  padding-bottom: 20px;
+}
+
+/* Amount column right-align */
+.bb-td-amount {
+  /* text-align: right; */
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Table phone column */
+.bb-td-phone {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
