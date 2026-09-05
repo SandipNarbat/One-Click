@@ -211,9 +211,15 @@ export const purchaseReturnAPI = {
 export const supplierPaymentAPI = {
   searchSuppliers: (q)                 => api.get('/supplier-payment/suppliers/search', { params: { q } }),
   getOutstanding:  (supplierId)        => api.get(`/supplier-payment/outstanding/${supplierId}`),
-  getPending:      (supplierId, filter) => api.get(`/supplier-payment/pending/${supplierId}`, { params: { filter } }),
+  getPending:      (supplierId, filter, range = {}) =>
+    api.get(`/supplier-payment/pending/${supplierId}`, {
+      params: { filter, fromDate: range.fromDate, toDate: range.toDate },
+    }),
   autoAllocate:    (data)              => api.post('/supplier-payment/auto-allocate', data),
-  getLedger:       (supplierId)        => api.get(`/supplier-payment/ledger/${supplierId}`),
+  getLedger:       (supplierId, range = {}) =>
+    api.get(`/supplier-payment/ledger/${supplierId}`, {
+      params: { fromDate: range.fromDate, toDate: range.toDate },
+    }),
   list:            (params)            => api.get('/supplier-payment', { params }),
   getById:         (id)                => api.get(`/supplier-payment/${id}`),
   create:          (data)              => api.post('/supplier-payment', data),

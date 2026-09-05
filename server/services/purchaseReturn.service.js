@@ -1,4 +1,9 @@
 const prisma = require('../prisma/prisma');
+
+// ── DN Number Generator ───────────────────────────────────────
+// Generates inside the given transaction client so the read-then-write
+// is protected; combined with the retry loop in createReturn, this avoids
+// two concurrent returns being handed the same DN-XXXX number.
 async function generateDNNumber(tx) {
     const last = await tx.purchaseReturn.findFirst({
         orderBy: { id: 'desc' }
@@ -32,6 +37,10 @@ async function searchItem(type, value) {
     }
 
     if (type === 'barcode') {
+        // Find the most recent purchase item with this barcode that still
+        // has returnable qty (returnedQty < qty). Prisma cannot compare two
+        // columns inside a `where`, so we fetch matching rows newest-first
+        // and pick the first one with stock left to return in JS.
         const rows = await prisma.purchaseItem.findMany({
             where: { barcode: value },
             include: {
@@ -118,6 +127,18 @@ async function getSupplierItems(supplierId) {
     return result;
 }
 
+// ── 4. CREATE RETURN ──────────────────────────────────────────
+// Follows same pattern as your createPurchase in purchase.service.js
+// Uses prisma.$transaction() — all-or-nothing
+//
+// Payload:
+// {
+//   purchaseId, supplierId, returnType, reason, notes,
+//   items: [
+//     { purchaseItemId: 1, imeiIds: [3,7] },   // phones
+//     { purchaseItemId: 5, returnQty: 3 }        // accessories
+//   ]
+// }
 
 async function createReturn(data) {
     if (!Array.isArray(data.items) || data.items.length === 0) {
@@ -200,6 +221,10 @@ async function createReturnWithDN(tx, dnNumber, data) {
 
                 const returnQty = item.imeiIds.length;
 
+                // Calculate proportional discount first, then GST on the
+                // post-discount (taxable) amount — mirrors how the original
+                // purchase entry computes tax off (amount - discount), not
+                // off the raw purchaseRate.
                 const grossAmount = round2(lineItem.purchaseRate * returnQty);
                 const discountAmount = round2(grossAmount * (lineItem.discountPercent / 100));
                 const taxableAmount = round2(grossAmount - discountAmount);
@@ -278,6 +303,24 @@ async function createReturnWithDN(tx, dnNumber, data) {
                 netAmount: totalNetAmount,
                 status: 'COMPLETED',
             }
+        });
+
+        // ── Post to Supplier Ledger ──────────────────────────
+        // A return reduces what we owe the supplier — the reverse of a
+        // purchase — so this is a DEBIT entry, same table/shape as the
+        // PURCHASE credit entry posted by purchase.service.js.
+        await tx.supplierLedger.create({
+            data: {
+                supplierId: Number(data.supplierId),
+                date: new Date(),
+                voucherNo: dnNumber,
+                voucherType: 'PURCHASE_RETURN',
+                referenceId: purchaseReturn.id,
+                debit: round2(totalNetAmount),
+                credit: 0,
+                particulars: `No. ${dnNumber} Rs.${round2(totalNetAmount)}\nTo Purchase Return Account`,
+                remarks: null,
+            },
         });
 
         // Step 4: Process each item

@@ -16,6 +16,8 @@ const EMPTY_FORM = {
   customerId: '',
   customerName: 'Walk-in Customer',
   customerMobile: '',
+  customerEmail: '',
+  customerGstNo: '',
   salesPersonId: '',
   referenceNo: '',
   cashTendered: '',
@@ -96,6 +98,7 @@ export default function SalesEntry() {
   const [imeiConfirmed, setImeiConfirmed] = useState(false);
   const [scanValue, setScanValue] = useState('');
   const [scanSuggestions, setScanSuggestions] = useState([]);
+  const [finalRateInput, setFinalRateInput] = useState('');
 
   const scanRef = useRef(null);
   const itemNameRef = useRef(null);
@@ -118,19 +121,25 @@ export default function SalesEntry() {
   };
 
   const loadCustomers = useCallback(async () => {
-    try { const res = await customerAPI.getAll();
+    try {
+      const res = await customerAPI.getAll();
 
-       setCustomers(res.data || []); } catch { }
+      setCustomers(res.data || []);
+    } catch { }
   }, []);
   const loadSalesPersons = useCallback(async () => {
-    try { const res = await salesPersonAPI.getAll();
-      console.log("Sales Persons API res: ",res.data);
-       setSalesPersons(res.data || []); } catch { }
+    try {
+      const res = await salesPersonAPI.getAll();
+      console.log("Sales Persons API res: ", res.data);
+      setSalesPersons(res.data || []);
+    } catch { }
   }, []);
   const loadProducts = useCallback(async () => {
-    try { const res = await productAPI.getAll(); 
-      console.log("product api :",res.data)
-      setProducts(res.data || []); } catch { }
+    try {
+      const res = await productAPI.getAll();
+      console.log("product api :", res.data)
+      setProducts(res.data || []);
+    } catch { }
   }, []);
 
   useEffect(() => {
@@ -150,7 +159,29 @@ export default function SalesEntry() {
     }
   }, [form, items, draftItem, selected]); // eslint-disable-line
 
-  const handleChange = (e) => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm(f => {
+      const next = { ...f, [name]: value };
+
+      // If the user selects/types an exact customer name from the datalist,
+      // populate optional contact/GST information when the customer master
+      // provides it. These fields remain editable.
+      if (name === 'customerName') {
+        const match = customers.find(c =>
+          String(c.customerName || '').trim().toLowerCase() === value.trim().toLowerCase()
+        );
+        if (match) {
+          next.customerId = String(match.id || '');
+          next.customerMobile = match.mobile || match.phone || match.contact || '';
+          next.customerEmail = match.email || '';
+          next.customerGstNo = match.gstTin || match.gstNo || match.gstin || match.gstNumber || '';
+        }
+      }
+
+      return next;
+    });
+  };
 
   // Splits a combined GST% into CGST+SGST (intra-state) or IGST
   // (inter-state) based on the invoice-level jurisdiction toggle, so each
@@ -238,18 +269,26 @@ export default function SalesEntry() {
     setDraftItem(prev => computeItem(prev, field, value));
   };
 
+  // Final Rate is the ONLY editable selling-price control.
+  // Purchase Price, Product Name, Model and Selling Rate are reference/derived
+  // values and must not be manually edited in the grid.
+  //
   // Reverse calculator for the "Amount / Final Rate" cell — type the exact
   // total you want to charge (e.g. a round number like ₹20,000) and this
   // solves backward for the Selling Rate needed to hit that total after
   // discount + GST, then recomputes CGST/SGST/IGST from that rate. Mirrors
   // the "Final Rate" box in the reference software.
   const handleFinalAmountChange = (value) => {
+    // Keep exactly what the user is typing so select-all + replacement
+    // does not get interrupted by React's calculated amount.
+    setFinalRateInput(value);
+
     setDraftItem(prev => {
-      const target = Number(value);
-      if (value === '' || Number.isNaN(target)) {
+      if (value === '' || Number.isNaN(Number(value))) {
         return { ...prev, amount: value };
       }
 
+      const target = Number(value);
       const qty = Number(prev.qty) || 1;
       const schemePct = prev.applyScheme ? (Number(prev.schemeDiscountPercent) || 0) : 0;
       const discPct = (Number(prev.discountPercent) || 0) + schemePct;
@@ -261,11 +300,14 @@ export default function SalesEntry() {
       }
 
       const solvedPrice = target / divisor;
-      let updated = computeItem({ ...prev, price: solvedPrice.toFixed(2) }, 'price', solvedPrice.toFixed(2));
-      // Force an exact match to what was typed — computeItem's own
-      // 2-decimal rounding of discount/GST amounts along the way can
-      // otherwise leave Amount a paisa or two off the typed target.
-      updated.amount = target.toFixed(2);
+      let updated = computeItem(
+        { ...prev, price: solvedPrice.toFixed(2) },
+        'price',
+        solvedPrice.toFixed(2)
+      );
+
+      // Preserve the exact value typed by the user in Final Rate.
+      updated.amount = value;
       return updated;
     });
   };
@@ -291,7 +333,8 @@ export default function SalesEntry() {
   // Populates the entry row from a resolved match — whether that match
   // came from an exact barcode/IMEI lookup or a product-name search.
   const applyLookupResult = (found, scannedCode) => {
-    let updated = { ...newItem(), barcode:found.barcode || '' };
+    setFinalRateInput('');
+    let updated = { ...newItem(), barcode: found.barcode || '' };
     updated.productId = found.productId ? String(found.productId) : '';
     updated.itemName = found.itemName || '';
     updated.brand = found.brand || '';
@@ -308,7 +351,7 @@ export default function SalesEntry() {
     updated.gstPercent = String(found.gstPercent || '18');
     if (found.trackingType && found.trackingType !== 'NONE') {
       updated.trackingType = found.trackingType;
-      updated.trackingNumber = found.trackingNumber;
+      updated.trackingNumber = found.trackingNumber || scannedCode || '';
       updated.qty = '1';
       setImeiConfirmed(true);
     } else {
@@ -317,14 +360,25 @@ export default function SalesEntry() {
       // IMEI/Serial cell still needs its own scan + validation.
       setImeiConfirmed(false);
     }
-    updated = computeItem(updated, 'qty', updated.qty);
+    // Re-run the complete calculator after lookup so the draft itself has
+    // populated CGST/SGST/IGST/discount/amount values before it is committed.
+    updated = computeItem(updated, 'price', updated.price);
+    setFinalRateInput(updated.amount || '');
     setDraftItem(updated);
     if (found.productId) fetchStockInfo(found.productId);
 
     setTimeout(() => {
       if (found.trackingType && found.trackingType !== 'NONE') {
-        rateRef.current?.focus();
-        rateRef.current?.select();
+        // IMEI/Serial is already validated. Let the user change Final Rate
+        // before committing the row.
+        const finalInput = document.querySelector('.se-final-rate-input');
+        if (finalInput) {
+          finalInput.focus();
+          finalInput.select();
+        } else {
+          rateRef.current?.focus();
+          rateRef.current?.select();
+        }
       } else {
         qtyRef.current?.focus();
         qtyRef.current?.select();
@@ -341,7 +395,7 @@ export default function SalesEntry() {
     if (!trimmed) return false;
     try {
       const res = await saleAPI.lookup(trimmed);
-      console.log("SALE API",res.data);
+      console.log("SALE API", res.data);
       applyLookupResult(res.data, trimmed);
       return true;
     } catch (err) {
@@ -419,6 +473,7 @@ export default function SalesEntry() {
       showToast('success', 'Item added');
     }
     setDraftItem(newItem());
+    setFinalRateInput('');
     setStockInfo(null);
     setImeiConfirmed(false);
     scanRef.current?.focus();
@@ -437,6 +492,7 @@ export default function SalesEntry() {
   const cancelEdit = () => {
     setEditingIndex(null);
     setDraftItem(newItem());
+    setFinalRateInput('');
     setStockInfo(null);
     setImeiConfirmed(false);
   };
@@ -449,16 +505,42 @@ export default function SalesEntry() {
   const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // ── Derived totals — mirrors sale.service.js math exactly ──────
-  const subTotal = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
-  const totalDiscount = items.reduce((s, it) => s + (Number(it.discountAmount) || 0), 0);
+  // Live totals include the current draft row as soon as a valid product
+  // has been resolved. This keeps the row editable until + / Enter commits it.
+  // When editing an existing row, replace that row instead of double-counting it.
+  const totalsItems = (() => {
+    const draftIsValid = !!draftItem.itemName?.trim() && Number(draftItem.price) > 0;
+
+    if (editingIndex !== null) {
+      return items.map((it, i) => (i === editingIndex ? draftItem : it));
+    }
+
+    return draftIsValid ? [...items, draftItem] : items;
+  })();
+
+  const subTotal = totalsItems.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+  const totalDiscount = totalsItems.reduce((s, it) => s + (Number(it.discountAmount) || 0), 0);
   const taxableAmount = subTotal - totalDiscount;
-  const totalCgst = items.reduce((s, it) => s + (Number(it.cgstAmount) || 0), 0);
-  const totalSgst = items.reduce((s, it) => s + (Number(it.sgstAmount) || 0), 0);
-  const totalIgst = items.reduce((s, it) => s + (Number(it.igstAmount) || 0), 0);
+  const totalCgst = totalsItems.reduce((s, it) => s + (Number(it.cgstAmount) || 0), 0);
+  const totalSgst = totalsItems.reduce((s, it) => s + (Number(it.sgstAmount) || 0), 0);
+  const totalIgst = totalsItems.reduce((s, it) => s + (Number(it.igstAmount) || 0), 0);
   const netBeforeRound = taxableAmount + totalCgst + totalSgst + totalIgst;
   const grandTotal = Math.round(netBeforeRound);
   const roundOff = Number((grandTotal - netBeforeRound).toFixed(2));
-  const totalQty = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+  const totalQty = totalsItems.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+
+  // Save payload totals are intentionally based ONLY on committed rows.
+  // The live draft is for screen preview and must not be persisted until + / Enter.
+  const committedSubTotal = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+  const committedDiscount = items.reduce((s, it) => s + (Number(it.discountAmount) || 0), 0);
+  const committedTaxable = committedSubTotal - committedDiscount;
+  const committedCgst = items.reduce((s, it) => s + (Number(it.cgstAmount) || 0), 0);
+  const committedSgst = items.reduce((s, it) => s + (Number(it.sgstAmount) || 0), 0);
+  const committedIgst = items.reduce((s, it) => s + (Number(it.igstAmount) || 0), 0);
+  const committedNetBeforeRound = committedTaxable + committedCgst + committedSgst + committedIgst;
+  const committedGrandTotal = Math.round(committedNetBeforeRound);
+  const committedRoundOff = Number((committedGrandTotal - committedNetBeforeRound).toFixed(2));
+  const committedQty = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
 
   // Live margin preview for whatever's in the entry row right now.
   const marginAmount = stockInfo ? (Number(draftItem.price) || 0) - (stockInfo.lastPurchaseRate || 0) : null;
@@ -478,6 +560,8 @@ export default function SalesEntry() {
       customerId: String(s.customerId || ''),
       customerName: s.customerName || 'Walk-in Customer',
       customerMobile: s.customerMobile || '',
+      customerEmail: s.customerEmail || s.customer?.email || '',
+      customerGstNo: s.customerGstNo || s.customer?.gstTin || s.customer?.gstNo || s.customer?.gstin || '',
       salesPersonId: String(s.salesPersonId || ''),
       referenceNo: s.referenceNo || '',
       cashTendered: s.cashTendered ?? '',
@@ -548,6 +632,7 @@ export default function SalesEntry() {
     setEditingIndex(null);
     setStockInfo(null);
     setImeiConfirmed(false);
+    setFinalRateInput('');
     setSelected(null);
     setOpenId('');
     if (id) navigate('/sales/entry');
@@ -573,15 +658,15 @@ export default function SalesEntry() {
     salesPersonId: form.salesPersonId ? Number(form.salesPersonId) : undefined,
     dueDate: form.dueDate || undefined,
     chequeDate: form.chequeDate || undefined,
-    totalQty,
-    subTotal,
-    discountAmount: totalDiscount,
-    taxableAmount,
-    cgstAmount: totalCgst,
-    sgstAmount: totalSgst,
-    igstAmount: totalIgst,
-    roundOff,
-    grandTotal,
+    totalQty: committedQty,
+    subTotal: committedSubTotal,
+    discountAmount: committedDiscount,
+    taxableAmount: committedTaxable,
+    cgstAmount: committedCgst,
+    sgstAmount: committedSgst,
+    igstAmount: committedIgst,
+    roundOff: committedRoundOff,
+    grandTotal: committedGrandTotal,
     items: items.map(it => ({
       productId: it.productId ? Number(it.productId) : undefined,
       barcode: it.barcode,
@@ -818,54 +903,34 @@ export default function SalesEntry() {
         <div className="se-layout">
           <div className="se-layout-main">
 
-            {/* ── Compact Invoice Header ─────────── */}
+            {/* ── Counter-style Invoice + Customer Header ─────────── */}
             <div className="ms-form-card se-header-compact">
-              <div className="se-header-grid">
-                <div className="se-hfield se-hfield-xs">
+              <div className="se-counter-top-row">
+                <div className="se-hfield se-counter-invoice-no">
                   <label className="se-hlabel">INVOICE NO</label>
                   <input className="ms-input ms-input-disabled" value={selected ? selected.invoiceNo : 'AUTO'} readOnly />
                 </div>
-                <div className="se-hfield se-hfield-xm">
-                  <label className="se-hlabel">DATE *</label>
+                <div className="se-hfield">
+                  <label className="se-hlabel">INVOICE DATE *</label>
                   <input className="ms-input" name="invoiceDate" type="date" value={form.invoiceDate} onChange={handleChange} />
                 </div>
-                <div className="se-hfield se-hfield-xs">
-                  <label className="se-hlabel">TODAY</label>
-                  <input className="ms-input ms-input-disabled" value={today} readOnly />
-                </div>
-                <div className="se-hfield se-hfield-sm">
-                  <label className="se-hlabel">SALE TYPE</label>
-                  <select className="ms-select" name="saleType" value={form.saleType} onChange={handleChange}>
-                    <option value="Retail">Retail</option>
-                    <option value="Wholesale">Wholesale</option>
-                  </select>
-                </div>
-                <div className="se-hfield se-hfield-sm">
-                  <label className="se-hlabel">PRICE LIST</label>
-                  <select className="ms-select" name="priceList" value={form.priceList} onChange={handleChange}>
-                    <option value="Default">Default Price List</option>
-                    {/* <option value="Wholesale">Wholesale Price List</option> */}
-                    {/* <option value="MRP">MRP</option> */}
-                  </select>
-                </div>
-                <div className="se-hfield se-hfield-sm">
+
+
+                {/* <div className="se-hfield">
                   <label className="se-hlabel">TAX</label>
                   <select className="ms-select" name="taxJurisdiction" value={form.taxJurisdiction} onChange={handleChange}>
-                    <option value="INTRA">Intra (CGST+SGST)</option>
-                    <option value="INTER">Inter (IGST)</option>
+                    <option value="INTRA">Intra</option>
+                    <option value="INTER">Inter</option>
+                  </select>
+                </div> */}
+                <div className="se-hfield">
+                  <label className="se-hlabel">SALES PERSON</label>
+                  <select className="ms-select" name="salesPersonId" value={form.salesPersonId} onChange={handleChange}>
+                    <option value="">Select</option>
+                    {salesPersons.map(sp => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
                   </select>
                 </div>
-                <div className="se-hfield se-hfield-sm">
-                  <label className="se-hlabel">PAYMENT</label>
-                  <select className="ms-select" name="paymentType" value={form.paymentType} onChange={handleChange}>
-                    <option value="Cash">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="Cheque">Cheque</option>
-                    <option value="Finance">Finance</option>
-                  </select>
-                </div>
-
-                <div className="se-hfield se-hfield-grow">
+                <div className="se-hfield se-customer-name">
                   <label className="se-hlabel">CUSTOMER *</label>
                   <input className="ms-input" name="customerName" value={form.customerName}
                     ref={customerNameRef}
@@ -874,100 +939,31 @@ export default function SalesEntry() {
                     {customers.map(c => <option key={c.id} value={c.customerName} />)}
                   </datalist>
                 </div>
-                <div className="se-hfield se-hfield-sm">
+
+                <div className="se-hfield">
                   <label className="se-hlabel">MOBILE</label>
                   <input className="ms-input" name="customerMobile" value={form.customerMobile}
                     onChange={handleChange} placeholder="98765 43210" />
                 </div>
-                <div className="se-hfield se-hfield-sm">
-                  <label className="se-hlabel">REF NO</label>
-                  <input className="ms-input" name="referenceNo" value={form.referenceNo} onChange={handleChange} />
+                <div className="se-hfield">
+                  <label className="se-hlabel">EMAIL</label>
+                  <input className="ms-input" name="customerEmail" value={form.customerEmail}
+                    onChange={handleChange} placeholder="customer@email.com" />
                 </div>
-                <div className="se-hfield se-hfield-sm">
-                  <label className="se-hlabel">SALES PERSON</label>
-                  <select className="ms-select" name="salesPersonId" value={form.salesPersonId} onChange={handleChange}>
-                    <option value="">Select</option>
-                    {salesPersons.map(sp => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
-                  </select>
+                <div className="se-hfield se-customer-address">
+                  <label className="se-hlabel">ADDRESS</label>
+                  <input className="ms-input" name="deliveryAddress" value={form.deliveryAddress}
+                    onChange={handleChange} placeholder="Customer / delivery address" />
                 </div>
               </div>
-
-              {/* Payment-mode detail fields — compact single row, only
-                  the block matching the selected mode renders */}
-              {form.paymentType === 'Cash' && (
-                <div className="se-header-grid se-header-grid-sub">
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">CASH TENDERED</label>
-                    <input className="ms-input" name="cashTendered" type="number" value={form.cashTendered} onChange={handleChange} />
-                  </div>
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">CHANGE</label>
-                    <input className="ms-input" name="changeAmount" type="number" value={form.changeAmount} onChange={handleChange} />
-                  </div>
+              {/* Customer details are kept above the item table, like a counter sale. */}
+              <div className="se-customer-row">
+                <div className="se-hfield">
+                  <label className="se-hlabel">CUSTOMER GST NO.</label>
+                  <input className="ms-input" name="customerGstNo" value={form.customerGstNo}
+                    onChange={handleChange} placeholder="Optional GSTIN" />
                 </div>
-              )}
-              {form.paymentType === 'UPI' && (
-                <div className="se-header-grid se-header-grid-sub">
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">UPI NUMBER</label>
-                    <input className="ms-input" name="upiNumber" value={form.upiNumber} onChange={handleChange} />
-                  </div>
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">UPI TYPE</label>
-                    <select className="ms-select" name="upiType" value={form.upiType} onChange={handleChange}>
-                      <option value="">Select</option>
-                      <option value="GPAY">GPay</option>
-                      <option value="PhonePe">PhonePe</option>
-                      <option value="Paytm">Paytm</option>
-                      <option value="Other">Other</option>
-                    </select>
-                  </div>
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">BANK NAME</label>
-                    <input className="ms-input" name="bankName" value={form.bankName} onChange={handleChange} />
-                  </div>
-                </div>
-              )}
-              {form.paymentType === 'Cheque' && (
-                <div className="se-header-grid se-header-grid-sub">
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">CHEQUE NO</label>
-                    <input className="ms-input" name="chequeNo" value={form.chequeNo} onChange={handleChange} />
-                  </div>
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">CHEQUE DATE</label>
-                    <input className="ms-input" name="chequeDate" type="date" value={form.chequeDate} onChange={handleChange} />
-                  </div>
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">CHEQUE BANK</label>
-                    <input className="ms-input" name="chequeBankName" value={form.chequeBankName} onChange={handleChange} />
-                  </div>
-                </div>
-              )}
-              {form.paymentType === 'Finance' && (
-                <div className="se-header-grid se-header-grid-sub">
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">CASH COLLECTED</label>
-                    <input className="ms-input" name="cashCollected" type="number" value={form.cashCollected} onChange={handleChange} />
-                  </div>
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">FINANCE AMT</label>
-                    <input className="ms-input" name="financeAmt" type="number" value={form.financeAmt} onChange={handleChange} />
-                  </div>
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">FINANCE NAME</label>
-                    <input className="ms-input" name="financeName" value={form.financeName} onChange={handleChange} />
-                  </div>
-                  <div className="se-hfield se-hfield-xs">
-                    <label className="se-hlabel">EMI TYPE</label>
-                    <input className="ms-input" name="emiType" value={form.emiType} onChange={handleChange} />
-                  </div>
-                  <div className="se-hfield se-hfield-sm">
-                    <label className="se-hlabel">DOC NO</label>
-                    <input className="ms-input" name="docNo" value={form.docNo} onChange={handleChange} />
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
 
             {/* ── Unified editable invoice grid ─────── */}
@@ -1016,7 +1012,7 @@ export default function SalesEntry() {
                 <table className="ms-table se-grid">
                   <thead>
                     <tr>
-                      {['Sr.', 'Barcode', 'Product Name', 'Model', 'Qty', 'Purchase Price (₹)', 'Selling Rate (₹)', 'Amount / Final Rate (₹)', 'Disc %', 'GST %', 'IMEI / Serial', 'Action'].map(h => (
+                      {['Sr.', 'Barcode', 'Product Name', 'Model', 'Qty', 'Purchase Rate (₹)', 'Selling Rate (₹)', 'Final Rate (₹)', 'Disc %', 'GST %', 'IMEI / Serial', 'Action'].map(h => (
                         <th key={h} className="ms-th">{h}</th>
                       ))}
                     </tr>
@@ -1074,19 +1070,20 @@ export default function SalesEntry() {
                       <td className="ms-td se-center">{editingIndex !== null ? `#${editingIndex + 1}` : '+'}</td>
                       <td className="ms-td se-cell-readonly">{draftItem.barcode || '—'}</td>
                       <td className="ms-td">
-                        <input className="ms-input m-0 se-cell-input"
+                        <input className="ms-input m-0 se-cell-input se-cell-readonly-input"
                           ref={itemNameRef}
                           value={draftItem.itemName}
-                          onChange={e => handleDraftChange('itemName', e.target.value)}
-                          placeholder="Manual item name (fallback)…" list="item-dl" />
+                          readOnly
+                          placeholder="Product name" list="item-dl"
+                          title="Product Name is selected from barcode/product lookup and cannot be edited here" />
                         <datalist id="item-dl">
                           {products.map(p => <option key={p.id} value={p.productName} />)}
                         </datalist>
                       </td>
                       <td className="ms-td">
-                        <input className="ms-input m-0 se-cell-input"
+                        <input className="ms-input m-0 se-cell-input se-cell-readonly-input"
                           value={draftItem.model}
-                          onChange={e => handleDraftChange('model', e.target.value)}
+                          readOnly
                           placeholder="Model" />
                       </td>
                       <td className="ms-td">
@@ -1097,34 +1094,59 @@ export default function SalesEntry() {
                           onChange={e => handleDraftChange('qty', e.target.value)} />
                       </td>
 
-                      {/* Purchase Price — reference only, auto-filled from the
-                          last purchase record. Never feeds into Amount/GST. */}
-                      <td className="ms-td se-cell-readonly">
+                      {/* Purchase Rate — reference only, auto-filled from the
+                          backend's last purchase record. Read-only and never
+                          used as the editable selling price. */}
+                      <td className="ms-td se-cell-readonly se-purchase-rate-readonly">
                         {draftItem.purchasePrice ? fmt(draftItem.purchasePrice) : '—'}
                         {draftItem.purchasePriceInclTax > 0 && (
                           <div className="se-grid-sub">incl. tax {fmt(draftItem.purchasePriceInclTax)}</div>
                         )}
                       </td>
 
-                      {/* Selling Rate — the REAL price field. This is what
-                          Amount, CGST, SGST are actually calculated from. */}
+                      {/* Selling Rate — derived/read-only. It is calculated from Final Rate
+                          and is what Amount, CGST and SGST are based on. */}
                       <td className="ms-td">
-                        <input className="ms-input m-0 se-cell-input se-cell-right"
+                        <input className="ms-input m-0 se-cell-input se-cell-right se-cell-readonly-input"
                           type="number"
                           ref={rateRef}
                           value={draftItem.price}
-                          onChange={e => handleDraftChange('price', e.target.value)} />
+                          readOnly
+                          title="Selling Rate is calculated automatically from Final Rate" />
                       </td>
 
                       {/* Amount / Final Rate — type the total you want to
                           charge and Selling Rate + CGST + SGST all
                           back-solve to match it exactly. */}
                       <td className="ms-td">
-                        <input className="ms-input m-0 se-cell-input se-cell-right se-final-rate-input"
-                          type="number"
-                          value={draftItem.amount}
+                        <input
+                          className="ms-input m-0 se-cell-input se-cell-right se-final-rate-input"
+                          type="text"
+                          inputMode="decimal"
+                          value={finalRateInput !== '' ? finalRateInput : (draftItem.amount ?? '')}
                           onChange={e => handleFinalAmountChange(e.target.value)}
-                          title="Type the final price — Selling Rate and GST will adjust automatically" />
+                          onFocus={e => {
+                            e.target.select();
+                            setFinalRateInput(String(draftItem.amount ?? ''));
+                          }}
+                          onBlur={() => {
+                            setFinalRateInput(String(draftItem.amount ?? ''));
+                          }}
+                          data-enter-action="custom"
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleAddItem();
+                              return;
+                            }
+                            if (e.key === 'Escape') {
+                              setFinalRateInput(String(draftItem.amount ?? ''));
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          title="Type the final price — Selling Rate and GST will adjust automatically"
+                        />
                       </td>
                       <td className="ms-td">
                         <input className="ms-input m-0 se-cell-input se-cell-center" type="number" min="0" max="100"
@@ -1196,14 +1218,22 @@ export default function SalesEntry() {
                               if (draftItem.trackingType === 'NONE' || !val) return;
 
                               if (imeiConfirmed) {
-                                // Already validated this exact unit — commit the row.
+                                // The first Enter validates the IMEI/Serial. Once
+                                // validated, keep the row editable so Final Rate
+                                // can be changed before the + / second Enter commit.
                                 handleAddItem();
                               } else {
-                                // Not yet validated (freshly typed/edited) —
-                                // confirm it's a real, available unit before
-                                // allowing the row to be added.
+                                // First Enter validates the exact unit. Do NOT
+                                // commit here — totals update from draftItem.
                                 const ok = await lookupByCode(val);
-                                if (ok) setImeiConfirmed(true);
+                                if (ok) {
+                                  setImeiConfirmed(true);
+                                  setTimeout(() => {
+                                    const finalInput = document.querySelector('.se-final-rate-input');
+                                    finalInput?.focus();
+                                    finalInput?.select();
+                                  }, 0);
+                                }
                               }
                             }}
                             placeholder={draftItem.trackingType === 'NONE' ? 'Scan to auto-detect…' : 'Scan or enter…'}
@@ -1259,8 +1289,134 @@ export default function SalesEntry() {
               </div>
             </div>
 
+            {/* ── Counter Totals + Payment Details ─────────────── */}
+            <div className="se-counter-bottom">
+              <div className="se-counter-totals">
+                <div className="se-bottom-cell">
+                  <span>SUB TOTAL</span>
+                  <strong>₹{fmt(subTotal)}</strong>
+                </div>
+                <div className="se-bottom-cell">
+                  <span>TOTAL TAX</span>
+                  <strong>₹{fmt(totalCgst + totalSgst + totalIgst)}</strong>
+                </div>
+                <div className="se-bottom-cell">
+                  <span>DISCOUNT</span>
+                  <strong>−₹{fmt(totalDiscount)}</strong>
+                </div>
+                <div className="se-bottom-cell">
+                  <span>QTY</span>
+                  <strong>{totalQty}</strong>
+                </div>
+                <div className="se-bottom-cell se-bottom-grand">
+                  <span>TOTAL AMOUNT</span>
+                  <strong>₹{fmt(grandTotal)}</strong>
+                </div>
+              </div>
+
+              <div className="se-counter-tax-row">
+                <div className="se-bottom-cell"><span>CGST</span><strong>₹{fmt(totalCgst)}</strong></div>
+                <div className="se-bottom-cell"><span>SGST</span><strong>₹{fmt(totalSgst)}</strong></div>
+                <div className="se-bottom-cell"><span>IGST</span><strong>₹{fmt(totalIgst)}</strong></div>
+                <div className="se-bottom-cell"><span>ROUND OFF</span><strong>{roundOff >= 0 ? '+' : ''}{fmt(roundOff)}</strong></div>
+              </div>
+
+              <div className="se-payment-section">
+                <div className="se-payment-row">
+                  <div className="se-payment-field">
+                    <label className="se-hlabel">PAYMENT MODE</label>
+                    <select className="ms-select" name="paymentType" value={form.paymentType} onChange={handleChange}>
+                      <option value="Cash">Cash</option>
+                      <option value="UPI">UPI</option>
+                      <option value="Cheque">Cheque</option>
+                      <option value="Finance">Finance</option>
+                    </select>
+                  </div>
+
+                  {form.paymentType === 'Cash' && (
+                    <>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">CASH TENDERED</label>
+                        <input className="ms-input" name="cashTendered" type="number" value={form.cashTendered} onChange={handleChange} placeholder="0.00" />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">CHANGE</label>
+                        <input className="ms-input" name="changeAmount" type="number" value={form.changeAmount} onChange={handleChange} placeholder="0.00" />
+                      </div>
+                    </>
+                  )}
+
+                  {form.paymentType === 'UPI' && (
+                    <>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">UPI NUMBER</label>
+                        <input className="ms-input" name="upiNumber" value={form.upiNumber} onChange={handleChange} placeholder="UPI reference" />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">UPI TYPE</label>
+                        <select className="ms-select" name="upiType" value={form.upiType} onChange={handleChange}>
+                          <option value="">Select</option>
+                          <option value="GPAY">GPay</option>
+                          <option value="PhonePe">PhonePe</option>
+                          <option value="Paytm">Paytm</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">BANK NAME</label>
+                        <input className="ms-input" name="bankName" value={form.bankName} onChange={handleChange} />
+                      </div>
+                    </>
+                  )}
+
+                  {form.paymentType === 'Cheque' && (
+                    <>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">CHEQUE NO</label>
+                        <input className="ms-input" name="chequeNo" value={form.chequeNo} onChange={handleChange} />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">CHEQUE DATE</label>
+                        <input className="ms-input" name="chequeDate" type="date" value={form.chequeDate} onChange={handleChange} />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">CHEQUE BANK</label>
+                        <input className="ms-input" name="chequeBankName" value={form.chequeBankName} onChange={handleChange} />
+                      </div>
+                    </>
+                  )}
+
+                  {form.paymentType === 'Finance' && (
+                    <>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">CASH COLLECTED</label>
+                        <input className="ms-input" name="cashCollected" type="number" value={form.cashCollected} onChange={handleChange} />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">FINANCE AMT</label>
+                        <input className="ms-input" name="financeAmt" type="number" value={form.financeAmt} onChange={handleChange} />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">FINANCE NAME</label>
+                        <input className="ms-input" name="financeName" value={form.financeName} onChange={handleChange} />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">EMI TYPE</label>
+                        <input className="ms-input" name="emiType" value={form.emiType} onChange={handleChange} />
+                      </div>
+                    </>
+                  )}
+
+                  <div className="se-payment-field se-payment-remarks">
+                    <label className="se-hlabel">REMARKS</label>
+                    <input className="ms-input" name="notes" value={form.notes} onChange={handleChange} placeholder="Remarks / notes" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* ── Other Details (collapsible) ───────── */}
-            <div className="ms-form-card mt-16">
+            {/* <div className="ms-form-card mt-16">
               <button className="se-collapse-toggle" onClick={() => setOtherOpen(o => !o)}>
                 <span className="pm-section-label" style={{ margin: 0 }}>OTHER DETAILS (OPTIONAL)</span>
                 <span>{otherOpen ? '▲' : '▼'}</span>
@@ -1308,7 +1464,7 @@ export default function SalesEntry() {
                   </div>
                 </div>
               )}
-            </div>
+            </div> */}
 
             {/* ── Bottom action bar (secondary actions) ── */}
             <div className="ms-action-bar">
