@@ -1,11 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client-js"
-  // output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -13,41 +7,31 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ─────────────────────────────────────────
-// SUPPLIER
-// ─────────────────────────────────────────
 model Supplier {
-  id            Int      @id @default(autoincrement())
-  supplierId    String   @unique // SUP-0021
-  supplierName  String
-  contactPerson String?
-  email         String?
-  mobile        String?
-  landline      String?
-  address       String?
-  state         String?
-  gstTin        String?
-  aadharNo      String?
-  panNo         String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  // Relations
-  items            Item[]
-  doaRecords       DOARecord[]
-  purchase         Purchase[] // AMAN GUPTA
+  id               Int               @id @default(autoincrement())
+  supplierId       String            @unique
+  supplierName     String
+  contactPerson    String?
+  email            String?
+  mobile           String?
+  landline         String?
+  address          String?
+  state            String?
+  gstTin           String?
+  aadharNo         String?
+  panNo            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
   purchaseReturns  PurchaseReturn[]
-  supplierPayments SupplierPayment[]
+  doaRecords       DOARecord[]
+  items            Item[]
+  purchase         Purchase[]
   supplierLedgers  SupplierLedger[]
-  // payments      SupplierPayment[]
-  // ledgerEntries SupplierLedger[]
+  supplierPayments SupplierPayment[]
 
   @@map("suppliers")
 }
 
-// ─────────────────────────────────────────
-// CUSTOMER
-// ─────────────────────────────────────────
 model Customer {
   id           Int      @id @default(autoincrement())
   customerId   String   @unique // CUST-0042
@@ -64,76 +48,68 @@ model Customer {
   updatedAt    DateTime @updatedAt
 
   // Relations
-  sales Sale[]
-  saleReturns SaleReturn[]  
+  sales       Sale[]
+  saleReturns SaleReturn[]
 
   @@map("customers")
 }
 
-// ─────────────────────────────────────────
-// PRODUCT (Category level - e.g. MOBILES, TABLETS)
-// ─────────────────────────────────────────
+model HsnCode {
+  id                   Int      @id @default(autoincrement())
+  code                 String   @unique // e.g. "85171300"
+  description          String? // e.g. "Mobiles"
+  defaultGstPercentage Float? // optional — lets the frontend auto-fill GST% on selection
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("hsn_codes")
+}
+
 model Product {
-  id              Int         @id @default(autoincrement())
-  prodCode        String      @unique // 1, 2, 3...
-  productName     String // MOBILES, DIGI CAM
-  productType     ProductType // SINGLE or MULTIPLE
-  hsnCode         String? // 85171300
+  id              Int            @id @default(autoincrement())
+  prodCode        String         @unique
+  productName     String
+  productType     ProductType
+  hsnCode         String?
   productCategory String?
-  gstPercentage   Float? // 18, 28
-  organisation    String? // SHREE SONY NX
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-
-  // Relations
-  items         Item[]
-  purchaseItems PurchaseItem[] // AMAN GUPTA
-  stockLedgers  StockLedger[] // AMAN GUPTA
-  saleItems SaleItem[]
-
-
+  gstPercentage   Float?
+  organisation    String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  items           Item[]
+  saleItems       SaleItem[]
+  purchaseItems   PurchaseItem[]
+  stockLedgers    StockLedger[]
 
   @@map("products")
 }
 
-// ─────────────────────────────────────────
-// ITEM (Individual stock entry with IMEI etc.)
-// ─────────────────────────────────────────
 model Item {
-  id         Int       @id @default(autoincrement())
-  itemId     String    @unique // ITM-4029
-  productId  Int
-  product    Product   @relation(fields: [productId], references: [id])
-  supplierId Int?
-  supplier   Supplier? @relation(fields: [supplierId], references: [id])
-  model      String? // Eco Volt Neo, 512GB
-  brand      String? // Samsung, Luminous
-  colour     String? // Phantom Black
-  // imeiNo     String?   @unique
-
-  trackingType TrackingType @default(IMEI)
-  trackingNumber String? @unique
-
-  dp         Float? // Dealer Price
-  salePrice  Float?
-  tax        String? // Standard (20%)
-  quantity   Int       @default(0)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  // Relations
+  id           Int            @id @default(autoincrement())
+  itemId       String         @unique
+  productId    Int
+  supplierId   Int?
+  model        String?
+  brand        String?
+  colour       String?
+  imeiNo       String?        @unique
+  dp           Float?
+  salePrice    Float?
+  tax          String?
+  quantity     Int            @default(0)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  supplier     Supplier?      @relation(fields: [supplierId], references: [id])
+  product      Product        @relation(fields: [productId], references: [id])
   priceHistory PriceHistory[]
 
   @@map("items")
 }
 
-// ─────────────────────────────────────────
-// PRICE HISTORY (for Price Drop / Change Master)
-// ─────────────────────────────────────────
 model PriceHistory {
   id           Int      @id @default(autoincrement())
   itemId       Int
-  item         Item     @relation(fields: [itemId], references: [id])
   oldDp        Float?
   newDp        Float?
   oldSalePrice Float?
@@ -142,17 +118,14 @@ model PriceHistory {
   newImei      String?
   remark       String?
   changedAt    DateTime @default(now())
+  item         Item     @relation(fields: [itemId], references: [id])
 
   @@map("price_history")
 }
 
-// ─────────────────────────────────────────
-// DOA RECORD
-// ─────────────────────────────────────────
 model DOARecord {
   id          Int      @id @default(autoincrement())
   supplierId  Int
-  supplier    Supplier @relation(fields: [supplierId], references: [id])
   invoiceNo   String
   invoiceDate DateTime
   totalQty    Int
@@ -160,16 +133,14 @@ model DOARecord {
   itemId      String?
   productName String?
   createdAt   DateTime @default(now())
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
 
   @@map("doa_records")
 }
 
-// ─────────────────────────────────────────
-// SALES PERSON
-// ─────────────────────────────────────────
 model SalesPerson {
   id         Int      @id @default(autoincrement())
-  employeeId String   @unique // EMP-1042
+  employeeId String   @unique
   name       String
   mobile     String?
   contactNo  String?
@@ -178,15 +149,11 @@ model SalesPerson {
   visible    Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
-
-  sales Sale[]
+  sales      Sale[]
 
   @@map("sales_persons")
 }
 
-// ─────────────────────────────────────────
-// SERVICE CENTER
-// ─────────────────────────────────────────
 model ServiceCenter {
   id              Int      @id @default(autoincrement())
   serialNo        String   @unique
@@ -198,42 +165,20 @@ model ServiceCenter {
   @@map("service_centers")
 }
 
-// ─────────────────────────────────────────
-// SALE (for Report)
-// ─────────────────────────────────────────
-// model Sale {
-//   id            Int          @id @default(autoincrement())
-//   invoiceNo     String       @unique
-//   invoiceDate   DateTime
-//   customerId    Int?
-//   customer      Customer?    @relation(fields: [customerId], references: [id])
-//   salesPersonId Int?
-//   salesPerson   SalesPerson? @relation(fields: [salesPersonId], references: [id])
-//   itemId        String?
-//   productName   String?
-//   model         String?
-//   brand         String?
-//   quantity      Int
-//   amount        Float
-//   createdAt     DateTime     @default(now())
-
-//   @@map("sales")
-// }
-
 model Sale {
-  id              Int          @id @default(autoincrement())
-  invoiceNo       String       @unique
-  invoiceDate     DateTime
-  saleType        String       @default("Retail")  // Retail | Wholesale
-  paymentType     String       @default("Cash")     // Cash | UPI | Cheque | Finance
+  id          Int      @id @default(autoincrement())
+  invoiceNo   String   @unique
+  invoiceDate DateTime
+  saleType    String   @default("Retail") // Retail | Wholesale
+  paymentType String   @default("Cash") // Cash | UPI | Cheque | Finance
 
-  customerId      Int?
-  customer        Customer?    @relation(fields: [customerId], references: [id])
-  customerName    String
-  customerMobile  String?
+  customerId     Int?
+  customer       Customer? @relation(fields: [customerId], references: [id])
+  customerName   String
+  customerMobile String?
 
-  salesPersonId   Int?
-  salesPerson     SalesPerson? @relation(fields: [salesPersonId], references: [id])
+  salesPersonId Int?
+  salesPerson   SalesPerson? @relation(fields: [salesPersonId], references: [id])
 
   referenceNo     String?
   orderNo         String?
@@ -242,98 +187,95 @@ model Sale {
   vehicleNo       String?
   lrAwbNo         String?
   ewayBillNo      String?
-  priceList       String?      @default("Default")
+  priceList       String?   @default("Default")
   deliveryAddress String?
   notes           String?
 
   // ── Payment mode detail fields (all nullable — only the ones
   //    relevant to the selected paymentType get filled in) ──
-  cashTendered    Float?
-  changeAmount    Float?
+  cashTendered Float?
+  changeAmount Float?
 
-  upiNumber       String?
-  upiType         String?      // GPAY | PhonePe | Paytm | Other
-  bankName        String?
+  upiNumber String?
+  upiType   String? // GPAY | PhonePe | Paytm | Other
+  bankName  String?
 
-  chequeNo        String?
-  chequeDate      DateTime?
-  chequeBankName  String?
+  chequeNo       String?
+  chequeDate     DateTime?
+  chequeBankName String?
 
-  cashCollected   Float?       // part-cash portion when mode is Finance & Cash
-  financeAmt      Float?
-  financeName     String?      // finance company, e.g. "Bajaj Finserv"
-  emiType         String?
-  docNo           String?
+  cashCollected Float? // part-cash portion when mode is Finance & Cash
+  financeAmt    Float?
+  financeName   String? // finance company, e.g. "Bajaj Finserv"
+  emiType       String?
+  docNo         String?
 
-  totalItems      Int          @default(0)
-  totalQty        Float        @default(0)
-  subTotal        Float        @default(0)
-  discountAmount  Float        @default(0)
-  taxableAmount   Float        @default(0)
-  cgstAmount      Float        @default(0)
-  sgstAmount      Float        @default(0)
-  igstAmount      Float        @default(0)
-  roundOff        Float        @default(0)
-  grandTotal      Float        @default(0)
+  totalItems     Int   @default(0)
+  totalQty       Float @default(0)
+  subTotal       Float @default(0)
+  discountAmount Float @default(0)
+  taxableAmount  Float @default(0)
+  cgstAmount     Float @default(0)
+  sgstAmount     Float @default(0)
+  igstAmount     Float @default(0)
+  roundOff       Float @default(0)
+  grandTotal     Float @default(0)
 
-  status          String       @default("SAVED")   // SAVED | HOLD
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  status    String   @default("SAVED") // SAVED | HOLD
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  saleItems       SaleItem[]
+  saleItems   SaleItem[]
   saleReturns SaleReturn[]
-
 
   @@map("sales")
 }
 
 model SaleItem {
-  id              Int         @id @default(autoincrement())
-  saleId          Int
-  sale            Sale        @relation(fields: [saleId], references: [id])
+  id     Int  @id @default(autoincrement())
+  saleId Int
+  sale   Sale @relation(fields: [saleId], references: [id])
 
-  productId       Int?
-  product         Product?    @relation(fields: [productId], references: [id])
+  productId Int?
+  product   Product? @relation(fields: [productId], references: [id])
 
-  barcode         String?     // NEW — needed for the Barcode search tab
-  itemName        String
-  brand           String?     // NEW
-  model           String?     // NEW — needed for the Model search tab
-  colour          String?     // NEW — filled in automatically on IMEI/barcode scan
-  hsnCode         String?
-  purchasePrice        Float?
-  purchasePriceInclTax Float?
-  unit            String?     @default("Nos")
-  qty             Float
-  price           Float
+  barcode              String? // NEW — needed for the Barcode search tab
+  itemName             String
+  brand                String? // NEW
+  model                String? // NEW — needed for the Model search tab
+  colour               String? // NEW — filled in automatically on IMEI/barcode scan
+  purchasePrice        Float? // NEW — cost snapshot at time of sale, for margin reference
+  purchasePriceInclTax Float? // NEW
+  hsnCode              String?
+  unit                 String? @default("Nos")
+  qty                  Float
+  price                Float
 
-  discountPercent Float       @default(0)
-  discountAmount  Float       @default(0)
+  discountPercent Float @default(0)
+  discountAmount  Float @default(0)
 
-  taxType         String      @default("GST")      // GST | Exempt
-  cgstPercent     Float       @default(0)
-  cgstAmount      Float       @default(0)
-  sgstPercent     Float       @default(0)
-  sgstAmount      Float       @default(0)
-  igstPercent     Float       @default(0)
-  igstAmount      Float       @default(0)
+  taxType     String @default("GST") // GST | Exempt
+  cgstPercent Float  @default(0)
+  cgstAmount  Float  @default(0)
+  sgstPercent Float  @default(0)
+  sgstAmount  Float  @default(0)
+  igstPercent Float  @default(0)
+  igstAmount  Float  @default(0)
 
-  amount          Float
+  amount Float
 
-  createdAt       DateTime    @default(now())
+  createdAt DateTime @default(now())
 
-  imeis           SaleIMEI[]
-  returnedQty  Float @default(0)     // NEW — running total already returned
-  returnItems  SaleReturnItem[]
-
+  imeis       SaleIMEI[]
+  returnItems SaleReturnItem[]
 
   @@map("sale_items")
 }
 
 model SaleIMEI {
-  id             Int      @id @default(autoincrement())
-  saleItemId     Int
-  saleItem       SaleItem @relation(fields: [saleItemId], references: [id])
+  id         Int      @id @default(autoincrement())
+  saleItemId Int
+  saleItem   SaleItem @relation(fields: [saleItemId], references: [id])
 
   purchaseImeiId Int?
   purchaseImei   PurchaseIMEI? @relation(fields: [purchaseImeiId], references: [id])
@@ -341,17 +283,154 @@ model SaleIMEI {
   trackingType   TrackingType @default(IMEI)
   trackingNumber String
 
-  createdAt      DateTime @default(now())
+  createdAt DateTime @default(now())
+
   returnRecords SaleReturnIMEI[]
 
   @@map("sale_imeis")
 }
 
+model Purchase {
+  id              Int                   @id @default(autoincrement())
+  purchaseNo      String                @unique
+  type            String?
+  invoiceNo       String
+  invoiceDate     DateTime
+  receivedDate    DateTime?
+  supplierId      Int
+  totalItems      Int                   @default(0)
+  totalQty        Int                   @default(0)
+  grossAmount     Float
+  discountAmount  Float?                @default(0)
+  cgstAmount      Float?                @default(0)
+  sgstAmount      Float?                @default(0)
+  igstAmount      Float?                @default(0)
+  otherCharges    Float?                @default(0)
+  netAmount       Float
+  remarks         String?
+  status          PurchaseStatus        @default(SAVED)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  paidAmount      Float                 @default(0)
+  balanceAmount   Float                 @default(0)
+  paymentStatus   PaymentStatus         @default(PENDING)
+  purchaseReturns PurchaseReturn[]
+  purchaseItems   PurchaseItem[]
+  supplier        Supplier              @relation(fields: [supplierId], references: [id])
+  paymentItems    SupplierPaymentItem[]
 
+  @@map("purchases")
+}
 
-// ─────────────────────────────────────────
-// ENUMS
-// ─────────────────────────────────────────
+model PurchaseItem {
+  id              Int                  @id @default(autoincrement())
+  purchaseId      Int
+  productId       Int?
+  company         String?
+  partNo          String?
+  barcode         String?
+  productName     String
+  brand           String?
+  model           String?
+  colour          String?
+  qty             Int                  @default(1)
+  purchaseRate    Float
+  discountPercent Float?               @default(0)
+  discountAmount  Float?               @default(0)
+  cgstPercent     Float?               @default(0)
+  cgstAmount      Float?               @default(0)
+  sgstPercent     Float?               @default(0)
+  sgstAmount      Float?               @default(0)
+  igstPercent     Float?               @default(0)
+  igstAmount      Float?               @default(0)
+  gstPercent      Float?               @default(0)
+  hsnCode         String?
+  dpAmount        Float?
+  salePrice       Float?
+  salesGstPercent Float?               @default(0)
+  amount          Float
+  createdAt       DateTime             @default(now())
+  returnedQty     Int                  @default(0)
+  returnItems     PurchaseReturnItem[]
+  imeis           PurchaseIMEI[]
+  product         Product?             @relation(fields: [productId], references: [id])
+  purchase        Purchase             @relation(fields: [purchaseId], references: [id])
+
+  // @@map("sale_items")
+  @@map("purchase_items")
+}
+
+model PurchaseIMEI {
+  id             Int      @id @default(autoincrement())
+  purchaseItemId Int
+  trackingNumber String   @unique
+  imeiNo         String?
+  createdAt      DateTime @default(now())
+  status         String   @default("available")
+
+  purchaseItem PurchaseItem         @relation(fields: [purchaseItemId], references: [id])
+  returnImeis  PurchaseReturnIMEI[]
+  saleImeis    SaleIMEI[]
+
+  trackingType TrackingType @default(IMEI)
+
+  @@map("purchase_imeis")
+}
+
+model StockLedger {
+  id              Int      @id @default(autoincrement())
+  productId       Int
+  transactionType String
+  transactionNo   String
+  qtyIn           Int      @default(0)
+  qtyOut          Int      @default(0)
+  rate            Float?
+  createdAt       DateTime @default(now())
+  product         Product  @relation(fields: [productId], references: [id])
+
+  @@map("stock_ledger")
+}
+
+model VoucherMaster {
+  id            Int       @id @default(autoincrement())
+  voucherNo     String    @unique
+  voucherDate   DateTime
+  paidTo        String?
+  particulars   String?
+  amount        Float     @default(0)
+  amountInWords String?
+  mode          String?
+  transNo       String?
+  transDate     DateTime?
+  bankName      String?
+  passedBy      String?
+  status        String    @default("DRAFT")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("voucher_masters")
+}
+
+model PettyCashDeposit {
+  id            Int       @id @default(autoincrement())
+  voucherNo     String    @unique
+  depositDate   DateTime
+  depositedFrom String?
+  particulars   String?
+  amount        Float     @default(0)
+  amountInWords String?
+  mode          String?
+  transNo       String?
+  transDate     DateTime?
+  bankName      String?
+  passedBy      String?
+  status        String    @default("DRAFT")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("petty_cash_deposits")
+}
+
 enum ProductType {
   SINGLE
   MULTIPLE
@@ -384,370 +463,168 @@ enum LedgerVoucherType {
   PAYMENT_REVERSAL
 }
 
-enum TrackingType{
+enum TrackingType {
   IMEI
   SERIAL
   NONE
 }
 
-//AMAN GUPTA
-// ==========================================
-// PURCHASE ENTRY (HEADER) AMAN
-// ==========================================
-model Purchase {
-  id Int @id @default(autoincrement())
-
-  purchaseNo String  @unique
-  type       String?
-
-  invoiceNo    String
-  invoiceDate  DateTime
-  receivedDate DateTime?
-
-  supplierId Int
-
-  supplier Supplier @relation(fields: [supplierId], references: [id])
-
-  totalItems Int @default(0)
-  totalQty   Int @default(0)
-
-  grossAmount    Float
-  discountAmount Float? @default(0)
-
-  cgstAmount Float? @default(0)
-  sgstAmount Float? @default(0)
-  igstAmount Float? @default(0)
-
-  otherCharges Float? @default(0)
-
-  netAmount Float
-
-  remarks String?
-
-  status PurchaseStatus @default(SAVED)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  purchaseItems   PurchaseItem[]
-  purchaseReturns PurchaseReturn[]
-
-  paidAmount    Float                 @default(0)
-  balanceAmount Float                 @default(0)
-  paymentStatus PaymentStatus         @default(PENDING)
-  paymentItems  SupplierPaymentItem[]
-
-  @@map("purchases")
-}
-
-// ==========================================
-// PURCHASE ITEM DETAILS
-// ==========================================
-model PurchaseItem {
-  id Int @id @default(autoincrement())
-
-  purchaseId Int
-  purchase   Purchase @relation(fields: [purchaseId], references: [id])
-
-  productId Int?
-  product   Product? @relation(fields: [productId], references: [id])
-
-  company String?
-  partNo  String?
-
-  barcode String?
-  productCategory String?
-
-  productName String
-  brand       String?
-  model       String?
-  colour      String?
-
-  qty Int @default(1)
-
-  purchaseRate Float
-
-  discountPercent Float? @default(0)
-  discountAmount  Float? @default(0)
-
-  cgstPercent Float? @default(0)
-  cgstAmount  Float? @default(0)
-
-  sgstPercent Float? @default(0)
-  sgstAmount  Float? @default(0)
-
-  igstPercent Float? @default(0)
-  igstAmount  Float? @default(0)
-
-  gstPercent Float? @default(0)
-
-  hsnCode            String?
-
-  dpAmount           Float?
-
-  salePrice          Float?
-  salesGstPercent    Float?   @default(0)
-
-  amount Float
-
-  createdAt DateTime @default(now())
-
-  imeis PurchaseIMEI[]
-
-  returnedQty Int                  @default(0)
-  returnItems PurchaseReturnItem[]
-
-  @@map("purchase_items")
-}
-
-// ==========================================
-// IMEI DETAILS
-// ==========================================
-model PurchaseIMEI {
-  id Int @id @default(autoincrement())
-
-  purchaseItemId Int
-  purchaseItem   PurchaseItem @relation(fields: [purchaseItemId], references: [id])
-
-  // imeiNo String @unique
-
-  trackingType   TrackingType @default(IMEI)
-  trackingNumber String? @unique
-
-  createdAt DateTime @default(now())
-
-  status String @default("available")
-
-  returnImeis PurchaseReturnIMEI[]
-  saleImeis SaleIMEI[]
-
-  @@map("purchase_imeis")
-}
-
-// ==========================================
-// STOCK LEDGER
-// ==========================================
-model StockLedger {
-  id Int @id @default(autoincrement())
-
-  productId Int
-  product   Product @relation(fields: [productId], references: [id])
-
-  transactionType String
-  transactionNo   String
-
-  qtyIn  Int @default(0)
-  qtyOut Int @default(0)
-
-  rate Float?
-
-  createdAt DateTime @default(now())
-
-  @@map("stock_ledger")
-}
-
-// ==========================================
-// ENUMS
-// ==========================================
 enum PurchaseStatus {
   DRAFT
   SAVED
   CANCELLED
 }
 
-// ─────────────────────────────────────────
-// VOUCHER MASTER
-// ─────────────────────────────────────────
-model VoucherMaster {
-  id            Int       @id @default(autoincrement())
-  voucherNo     String    @unique
-  voucherDate   DateTime
-  paidTo        String?
-  particulars   String?
-  amount        Float     @default(0)
-  amountInWords String?
-  mode          String?
-  transNo       String?
-  transDate     DateTime?
-  bankName      String?
-  passedBy      String?
-  status        String    @default("DRAFT")
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  @@map("voucher_masters")
-}
-
-// ─────────────────────────────────────────
-// PETTY CASH DEPOSIT
-// ─────────────────────────────────────────
-model PettyCashDeposit {
-  id            Int       @id @default(autoincrement())
-  voucherNo     String    @unique
-  depositDate   DateTime
-  depositedFrom String?
-  particulars   String?
-  amount        Float     @default(0)
-  amountInWords String?
-  mode          String?
-  transNo       String?
-  transDate     DateTime?
-  bankName      String?
-  passedBy      String?
-  status        String    @default("DRAFT")
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  @@map("petty_cash_deposits")
+enum BuyBackStatus {
+  AVAILABLE
+  SOLD
+  CANCELLED
 }
 
 model PurchaseReturn {
-  id          Int                  @id @default(autoincrement())
-  dnNumber    String               @unique
-  purchaseId  Int
-  supplierId  Int
-  returnType  String
-  reason      String
-  notes       String?
-  grossAmount Float                @default(0)
-  discountAmount Float             @default(0)
-  cgstAmount  Float                @default(0)
-  sgstAmount  Float                @default(0)
-  igstAmount  Float                @default(0)
-  netAmount   Float                @default(0)
-  status      String               @default("COMPLETED")
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  purchase    Purchase             @relation(fields: [purchaseId], references: [id])
-  supplier    Supplier             @relation(fields: [supplierId], references: [id])
-  returnItems PurchaseReturnItem[]
+  id             Int                  @id @default(autoincrement())
+  dnNumber       String               @unique
+  purchaseId     Int
+  supplierId     Int
+  returnType     String
+  reason         String
+  notes          String?
+  grossAmount    Float                @default(0)
+  discountAmount Float                @default(0)
+  cgstAmount     Float                @default(0)
+  sgstAmount     Float                @default(0)
+  igstAmount     Float                @default(0)
+  netAmount      Float                @default(0)
+  status         String               @default("COMPLETED")
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  purchase       Purchase             @relation(fields: [purchaseId], references: [id])
+  supplier       Supplier             @relation(fields: [supplierId], references: [id])
+  returnItems    PurchaseReturnItem[]
 }
 
 model PurchaseReturnItem {
-  id             Int                  @id @default(autoincrement())
-  returnId       Int
-  purchaseItemId Int
-  returnQty      Int                  @default(1)
-  purchaseRate   Float
-  discountPercent Float               @default(0)
-  discountAmount  Float               @default(0)
-  cgstPercent    Float                @default(0)
-  cgstAmount     Float                @default(0)
-  sgstPercent    Float                @default(0)
-  sgstAmount     Float                @default(0)
-  igstPercent    Float                @default(0)
-  igstAmount     Float                @default(0)
-  amount         Float
-  createdAt      DateTime             @default(now())
-  return         PurchaseReturn       @relation(fields: [returnId], references: [id])
-  purchaseItem   PurchaseItem         @relation(fields: [purchaseItemId], references: [id])
-  returnImeis    PurchaseReturnIMEI[]
+  id              Int                  @id @default(autoincrement())
+  returnId        Int
+  purchaseItemId  Int
+  returnQty       Int                  @default(1)
+  purchaseRate    Float
+  discountPercent Float                @default(0)
+  discountAmount  Float                @default(0)
+  cgstPercent     Float                @default(0)
+  cgstAmount      Float                @default(0)
+  sgstPercent     Float                @default(0)
+  sgstAmount      Float                @default(0)
+  igstPercent     Float                @default(0)
+  igstAmount      Float                @default(0)
+  amount          Float
+  createdAt       DateTime             @default(now())
+  return          PurchaseReturn       @relation(fields: [returnId], references: [id])
+  purchaseItem    PurchaseItem         @relation(fields: [purchaseItemId], references: [id])
+  returnImeis     PurchaseReturnIMEI[]
 }
 
 model PurchaseReturnIMEI {
-  id             Int                @id @default(autoincrement())
+  id             Int          @id @default(autoincrement())
   returnItemId   Int
   purchaseImeiId Int
   // imeiNo         String
   trackingType   TrackingType
   trackingNumber String
 
-  createdAt      DateTime           @default(now())
-  returnItem     PurchaseReturnItem @relation(fields: [returnItemId], references: [id])
-  purchaseImei   PurchaseIMEI       @relation(fields: [purchaseImeiId], references: [id])
+  createdAt    DateTime           @default(now())
+  returnItem   PurchaseReturnItem @relation(fields: [returnItemId], references: [id])
+  purchaseImei PurchaseIMEI       @relation(fields: [purchaseImeiId], references: [id])
 }
-
 
 //// ---------------------------------------------------------
 // SALES RETURN 
 // ---------------------------------------------------------
 model SaleReturn {
-  id              Int              @id @default(autoincrement())
-  creditNoteNo    String           @unique
-  saleId          Int
-  sale            Sale             @relation(fields: [saleId], references: [id])
+  id           Int    @id @default(autoincrement())
+  creditNoteNo String @unique
+  saleId       Int
+  sale         Sale   @relation(fields: [saleId], references: [id])
 
-  customerId      Int?
-  customer        Customer?        @relation(fields: [customerId], references: [id])
+  customerId Int?
+  customer   Customer? @relation(fields: [customerId], references: [id])
 
-  returnType      String           @default("CREDIT_NOTE") // CREDIT_NOTE | CASH_REFUND
-  reason          String
-  notes           String?
+  returnType String  @default("CREDIT_NOTE") // CREDIT_NOTE | CASH_REFUND
+  reason     String
+  notes      String?
 
   // Manual, ad-hoc adjustment — matches the "Price Protection" field seen
   // in the reference software (mobile retailers sometimes credit the
   // difference if a price dropped after the original sale). This is a
   // flat manual amount, NOT computed — no automatic price-protection
   // rules engine exists. Subtracts from netAmount.
-  priceProtection Float            @default(0)
+  priceProtection Float @default(0)
 
-  grossAmount     Float            @default(0)
-  discountAmount  Float            @default(0)
-  cgstAmount      Float            @default(0)
-  sgstAmount      Float            @default(0)
-  igstAmount      Float            @default(0)
-  netAmount       Float            @default(0)
+  grossAmount    Float @default(0)
+  discountAmount Float @default(0)
+  cgstAmount     Float @default(0)
+  sgstAmount     Float @default(0)
+  igstAmount     Float @default(0)
+  netAmount      Float @default(0)
 
-  status          String           @default("COMPLETED")
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  status    String   @default("COMPLETED")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  returnItems     SaleReturnItem[]
+  returnItems SaleReturnItem[]
 
   @@map("sale_returns")
 }
 
-
 model SaleReturnItem {
-  id              Int                 @id @default(autoincrement())
-  returnId        Int
-  return          SaleReturn          @relation(fields: [returnId], references: [id])
+  id       Int        @id @default(autoincrement())
+  returnId Int
+  return   SaleReturn @relation(fields: [returnId], references: [id])
 
-  saleItemId      Int
-  saleItem        SaleItem            @relation(fields: [saleItemId], references: [id])
+  saleItemId Int
+  saleItem   SaleItem @relation(fields: [saleItemId], references: [id])
 
-  returnQty       Float               @default(1)
-  price           Float
+  returnQty Float @default(1)
+  price     Float
 
-  discountPercent Float               @default(0)
-  discountAmount  Float               @default(0)
+  discountPercent Float @default(0)
+  discountAmount  Float @default(0)
 
-  cgstPercent     Float               @default(0)
-  cgstAmount      Float               @default(0)
-  sgstPercent     Float               @default(0)
-  sgstAmount      Float               @default(0)
-  igstPercent     Float               @default(0)
-  igstAmount      Float               @default(0)
+  cgstPercent Float @default(0)
+  cgstAmount  Float @default(0)
+  sgstPercent Float @default(0)
+  sgstAmount  Float @default(0)
+  igstPercent Float @default(0)
+  igstAmount  Float @default(0)
 
-  amount          Float
-  createdAt       DateTime            @default(now())
+  amount      Float
+  createdAt   DateTime         @default(now())
+  returnImeis SaleReturnIMEI[]
+  // imeis       SaleIMEI[]
 
-  returnImeis     SaleReturnIMEI[]
+  // returnItems SaleReturnItem[]
 
   @@map("sale_return_items")
 }
 
 model SaleReturnIMEI {
-  id             Int            @id @default(autoincrement())
-  returnItemId   Int
-  returnItem     SaleReturnItem @relation(fields: [returnItemId], references: [id])
+  id           Int            @id @default(autoincrement())
+  returnItemId Int
+  returnItem   SaleReturnItem @relation(fields: [returnItemId], references: [id])
 
   // Links back to the exact unit being returned, so its PurchaseIMEI
   // status can flip back to "available" — same mechanism sale.service.js
   // already uses in reverse when a sale is created.
-  saleImeiId     Int?
-  saleImei       SaleIMEI?      @relation(fields: [saleImeiId], references: [id])
+  saleImeiId Int?
+  saleImei   SaleIMEI? @relation(fields: [saleImeiId], references: [id])
 
-  trackingType   TrackingType   @default(IMEI)
+  trackingType   TrackingType @default(IMEI)
   trackingNumber String
 
-  createdAt      DateTime       @default(now())
+  createdAt DateTime @default(now())
 
   @@map("sale_return_imeis")
 }
-
-
-
 
 // ---------------------------------------------------------
 // SUPPLIER PAYMENT (HEADER)
@@ -828,27 +705,84 @@ model VoucherSequence {
 // ---------------------------------------------------------
 
 model SupplierLedger {
-  id             Int               @id @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  supplierId     Int
-  supplier       Supplier          @relation(fields: [supplierId], references: [id])
+  supplierId Int
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
 
-  date           DateTime
-  voucherNo      String
-  voucherType    LedgerVoucherType
-  referenceId    Int?              // id of the source record; see note above — no FK constraint (polymorphic)
+  date        DateTime
+  voucherNo   String
+  voucherType LedgerVoucherType
+  referenceId Int? // id of the source record; see note above — no FK constraint (polymorphic)
 
-  debit          Float             @default(0)
-  credit         Float             @default(0)
+  debit  Float @default(0)
+  credit Float @default(0)
 
-  particulars    String?           // narrative built once at write time (e.g. "No. BS/25/08773 Rs.3588\nTo Purchase Account")
-  remarks        String?
+  particulars String? // narrative built once at write time (e.g. "No. BS/25/08773 Rs.3588\nTo Purchase Account")
+  remarks     String?
 
-  createdAt      DateTime          @default(now())
+  createdAt DateTime @default(now())
 
   @@index([supplierId])
   @@index([supplierId, date])
   @@map("supplier_ledger")
 }
 
+// ── Seller (Entered at Buy time) ──
+model BuyBack {
+  id            Int      @id @default(autoincrement())
+  buybackNo     String   @unique
+  buybackDate   DateTime
+  sellerName    String
+  sellerMobile  String?
+  sellerEmail   String?
+  sellerAddress String?
+  sellerAadhar  String?
 
+  // ── Phone details ──
+  brand         String
+  model         String
+  variant       String?
+  imei1         String?
+  imei2         String?
+  serialNumber  String?
+  storage       String?
+  ram           String?
+  color         String?
+  condition     String?
+  batteryHealth String?
+  accessories   String?
+  visibleDamage String?
+  warrantyInfo  String?
+  description   String?
+
+  // ── Financial (buyback) ──
+  buybackPrice Float
+
+  // ── Status ──
+  status BuyBackStatus @default(AVAILABLE)
+
+  // ── Sale fields (Entered at Sale time) ──
+  buyerName         String?
+  buyerMobile       String?
+  buyerEmail        String?
+  buyerAddress      String?
+  buyerAadhar       String?
+  salePrice         Float?
+  saleDate          DateTime?
+  salePaymentMode   String?
+  saleRemarks       String?
+  discount          Float?    @default(0)
+  profitLoss        Float?
+  profitLossPercent Float?
+
+  // ── Audit ──
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sellerName])
+  @@index([buyerName])
+  @@index([status])
+  @@index([imei1])
+  @@map("buybacks")
+}

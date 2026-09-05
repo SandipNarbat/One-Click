@@ -24,6 +24,8 @@ import VoucherMasterPage from './pages/VoucherMaster';
 import ProductSearch from './pages/ProductSearch';
 import SalesEntry from './pages/SalesEntry';
 import AllSales from './pages/AllSales';
+import BuyBack from './pages/BuyBack';
+
 
 
 function App() {
@@ -122,6 +124,8 @@ function App() {
           <Route path="/purchase-return"  element={<PurchaseReturn />} />
           <Route path="/supplier-payment" element={<SupplierPayment />} />
           <Route path="/sales"            element={<SalesEntry />} />
+          <Route path="/buyBack"            element={<BuyBack />} />
+
 
 
 
