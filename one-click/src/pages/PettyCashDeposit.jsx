@@ -1,8 +1,10 @@
 // src/pages/PettyCashDeposit.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState,useRef, useEffect, useCallback } from 'react';
 import { pettyCashAPI, salesPersonAPI, supplierAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import PettyCashLayout from '../components/PettyCashLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
 import '../styles/masterStyles.css';
 import './PettyCash.css';
 import './PrintReport.css';
@@ -49,6 +51,8 @@ const EMPTY = {
 const DRAFT_KEY = 'petty-cash-deposit';
 
 export default function PettyCashDeposit() {
+    const pageRef = useRef(null);
+  useEnterNavigation(pageRef);
   const [form,      setForm]      = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY, ...d } : EMPTY; });
   const [hasDraft]               = useState(() => { const d = readDraft(DRAFT_KEY); return !!(d && (d.depositedFrom || d.particulars || d.amount)); });
   const [records,   setRecords]   = useState([]);
@@ -191,7 +195,7 @@ export default function PettyCashDeposit() {
       <div className="ms-page">
 
         {/* Header */}
-        <div className="ms-page-header">
+        <div ref={pageRef} className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Petty Cash Deposit</h1>
             <p className="ms-page-subtitle">Record and manage petty cash deposit entries</p>

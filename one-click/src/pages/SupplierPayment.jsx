@@ -58,6 +58,14 @@ export default function SupplierPayment() {
   }, []);
 
   useEffect(() => { loadSuppliers(); loadPayments(); }, [loadSuppliers, loadPayments]);
+useEffect(() => {
+  if (!ledgerData) return;
+
+  setTimeout(() => {
+    // alert("About to print");
+    window.print();
+  }, 500);
+}, [ledgerData]);
 
   const resetPaymentForm = () => {
     setAlloc({}); setAutoAmount(''); setSearchInv('');
@@ -105,7 +113,7 @@ export default function SupplierPayment() {
       setLedgerData(data);
       // Wait for the print-only section to actually render with the new
       // data before invoking the browser print dialog.
-      setTimeout(() => window.print(), 100);
+      // setTimeout(() => window.print(), 100);
     } catch (e) { showToast('error', e.message); }
     finally { setLedgerLoading(false); }
   };

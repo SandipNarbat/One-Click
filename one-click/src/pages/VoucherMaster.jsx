@@ -1,8 +1,10 @@
 // src/pages/VoucherMaster.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState,useRef, useEffect, useCallback } from 'react';
 import { voucherAPI, salesPersonAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import PettyCashLayout from '../components/PettyCashLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
 import '../styles/masterStyles.css';
 import './PettyCash.css';
 import './PrintReport.css';
@@ -49,6 +51,8 @@ const EMPTY = {
 const DRAFT_KEY = 'voucher-master';
 
 export default function VoucherMaster() {
+    const pageRef = useRef(null);
+  useEnterNavigation(pageRef);
   const [form,     setForm]     = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY, ...d } : EMPTY; });
   const [hasDraft]              = useState(() => { const d = readDraft(DRAFT_KEY); return !!(d && (d.paidTo || d.particulars || d.amount)); });
   const [vouchers, setVouchers] = useState([]);
@@ -187,7 +191,7 @@ export default function VoucherMaster() {
       <div className="ms-page">
 
         {/* Header */}
-        <div className="ms-page-header">
+        <div  ref={pageRef} className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Voucher Master</h1>
             <p className="ms-page-subtitle">Create and manage payment vouchers</p>

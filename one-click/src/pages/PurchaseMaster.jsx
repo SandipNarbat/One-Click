@@ -421,6 +421,11 @@ export default function PurchaseMaster() {
     if (id) navigate('/purchase/entry');
   };
 
+  const handlePrintPurchase = () => {
+    if (!selected) return showToast('error', 'Open a purchase invoice first');
+    window.print();
+  };
+
   // Loads a purchase straight from the URL — /purchase/entry/:id
   useEffect(() => {
     if (id) {
@@ -1068,6 +1073,14 @@ export default function PurchaseMaster() {
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
               CLEAR
             </button>
+            <button className="ms-btn pm-print-btn" onClick={handlePrintPurchase} disabled={loading || !selected} title="Print purchase invoice">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+              PRINT
+            </button>
           </div>
           <div className="ms-action-right">
             <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading || !selected}>
@@ -1087,6 +1100,76 @@ export default function PurchaseMaster() {
           onClose={() => setShowSupplierModal(false)}
           onCreated={handleSupplierCreated}
         />
+      )}
+
+      {selected && (
+        <div className="pm-print-only">
+          <div className="pm-print-header">
+            <div>
+              <div className="pm-print-title">PURCHASE INVOICE</div>
+              <div className="pm-print-subtitle">Purchase Entry</div>
+            </div>
+            <div className="pm-print-meta">
+              <div><strong>Purchase No:</strong> {selected.purchaseNo || '—'}</div>
+              <div><strong>Invoice No:</strong> {form.invoiceNo || '—'}</div>
+              <div><strong>Invoice Date:</strong> {form.invoiceDate || '—'}</div>
+              <div><strong>Received Date:</strong> {form.receivedDate || '—'}</div>
+            </div>
+          </div>
+
+          <div className="pm-print-parties">
+            <div className="pm-print-box">
+              <div className="pm-print-box-title">SUPPLIER</div>
+              <div className="pm-print-supplier-name">{selectedSupplier?.supplierName || '—'}</div>
+              <div>GSTIN: {selectedSupplier?.gstTin || '—'}</div>
+              <div>Supplier ID: {selectedSupplier?.supplierId || '—'}</div>
+            </div>
+            <div className="pm-print-box">
+              <div className="pm-print-box-title">PURCHASE DETAILS</div>
+              <div>Type: {form.type || '—'}</div>
+              <div>Bill Type: {form.billType || '—'}</div>
+              {form.remarks && <div>Remarks: {form.remarks}</div>}
+            </div>
+          </div>
+
+          <table className="pm-print-table">
+            <thead><tr>
+              {['Sr.', 'IMEI / Serial', 'Product', 'Model', 'Brand', 'Qty', 'Rate', 'Disc.', 'CGST', 'SGST', 'IGST', 'Sale Price', 'Amount'].map(h => <th key={h}>{h}</th>)}
+            </tr></thead>
+            <tbody>
+              {items.map((item, idx) => (
+                <tr key={idx}>
+                  <td>{idx + 1}</td>
+                  <td>{item.trackingType !== 'NONE' && item.trackingNumber ? item.trackingNumber : (item.barcode || '—')}</td>
+                  <td>{item.productName || '—'}</td>
+                  <td>{item.model || '—'}</td>
+                  <td>{item.brand || '—'}</td>
+                  <td className="pm-print-right">{item.qty || 0}</td>
+                  <td className="pm-print-right">₹{fmt(item.purchaseRate || 0)}</td>
+                  <td className="pm-print-right">₹{fmt(item.discountAmountsing || 0)}</td>
+                  <td className="pm-print-right">{form.billType === 'GST' ? `₹${fmt(item.cgstAmountsig || 0)}` : '—'}</td>
+                  <td className="pm-print-right">{form.billType === 'GST' ? `₹${fmt(item.sgstAmountsig || 0)}` : '—'}</td>
+                  <td className="pm-print-right">{form.billType === 'GST' ? `₹${fmt(item.igstAmountsig || 0)}` : '—'}</td>
+                  <td className="pm-print-right">₹{fmt(item.salePrice || 0)}</td>
+                  <td className="pm-print-right pm-print-strong">₹{fmt(item.amount || 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="pm-print-summary">
+            <div><strong>Total Items:</strong> {items.length}<br /><strong>Total Qty:</strong> {totalQty}</div>
+            <div className="pm-print-summary-right">
+              <div><span>Items Total</span><strong>₹{fmt(grossAmount)}</strong></div>
+              <div><span>Discount</span><strong>₹{fmt(totalDiscount)}</strong></div>
+              <div><span>CGST</span><strong>₹{fmt(form.billType === 'GST' ? totalCgst : 0)}</strong></div>
+              <div><span>SGST</span><strong>₹{fmt(form.billType === 'GST' ? totalSgst : 0)}</strong></div>
+              <div><span>IGST</span><strong>₹{fmt(form.billType === 'GST' ? totalIgst : 0)}</strong></div>
+              <div><span>Other Charges</span><strong>₹{fmt(otherCharges)}</strong></div>
+              <div className="pm-print-grand-total"><span>NET TOTAL</span><strong>₹{fmt(form.billType === 'GST' ? netAmount : grossAmount - totalDiscount + otherCharges)}</strong></div>
+            </div>
+          </div>
+        </div>
       )}
 
     </PurchaseLayout>

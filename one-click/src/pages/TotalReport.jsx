@@ -1,13 +1,17 @@
 // src/pages/TotalReport.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState,useRef, useEffect, useCallback } from 'react';
 import { reportAPI } from '../api/axios';
 import MasterLayout from '../components/MasterLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
 import '../styles/masterStyles.css';
 import './TotalReport.css';
 
 const EMPTY_FILTER = { supplierId: '', productName: '', brand: '', model: '', from: '', to: '' };
 
 export default function TotalReport() {
+    const pageRef = useRef(null);
+  useEnterNavigation(pageRef);
   const [filter,    setFilter]    = useState(EMPTY_FILTER);
   const [records,   setRecords]   = useState([]);
   const [selected,  setSelected]  = useState(null);
@@ -72,7 +76,7 @@ export default function TotalReport() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div  ref={pageRef}className="ms-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Total Report Master</h1>

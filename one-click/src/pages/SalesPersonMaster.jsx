@@ -1,7 +1,10 @@
 // src/pages/SalesPersonMaster.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState,useRef, useEffect, useCallback } from 'react';
 import { salesPersonAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
+
 import MasterLayout from '../components/MasterLayout';
 import '../styles/masterStyles.css';
 import './SalesPersonMaster.css';
@@ -14,6 +17,8 @@ const EMPTY_FORM = {
 const DRAFT_KEY = 'salesperson-master';
 
 export default function SalesPersonMaster() {
+    const pageRef = useRef(null);
+    useEnterNavigation(pageRef);
   const [form,     setForm]     = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY_FORM, ...d } : EMPTY_FORM; });
   const [hasDraft]              = useState(() => !!readDraft(DRAFT_KEY));
   const [persons,  setPersons]  = useState([]);
@@ -109,7 +114,7 @@ export default function SalesPersonMaster() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div ref={pageRef} className="ms-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Sales Persons Master</h1>

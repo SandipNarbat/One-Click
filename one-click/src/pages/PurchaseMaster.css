@@ -891,3 +891,216 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ============================================================
+   PURCHASE INVOICE PRINT
+   ============================================================ */
+.pm-print-only { display: none !important; }
+
+.pm-print-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+
+  html, body, #root,
+  .app-shell, .app-content,
+  .ml-shell, .ml-content,
+  .pl-shell, .pl-content {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .ms-page,
+  .app-navbar,
+  .app-footer,
+  .ml-sidebar,
+  .ms-toast {
+    display: none !important;
+  }
+
+  .pm-print-only {
+    display: block !important;
+    visibility: visible !important;
+    position: absolute !important;
+    top: 10mm !important;
+    left: 12mm !important;
+    width: calc(100% - 24mm) !important;
+    max-width: calc(100% - 24mm) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #fff !important;
+    color: #111 !important;
+    font-family: Arial, "Segoe UI", sans-serif !important;
+    font-size: 8.5pt !important;
+    line-height: 1.3 !important;
+    min-height: calc(297mm - 20mm) !important;
+  }
+
+  .pm-print-only * {
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #111 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .pm-print-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    gap: 20px !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 8px !important;
+    border-bottom: 2px solid #222 !important;
+  }
+
+  .pm-print-title { font-size: 18pt !important; font-weight: 800 !important; }
+  .pm-print-subtitle { font-size: 9pt !important; margin-top: 2px !important; }
+  .pm-print-meta { text-align: right !important; font-size: 8.5pt !important; line-height: 1.5 !important; }
+
+  .pm-print-parties {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+  }
+
+  .pm-print-box {
+    border: 1px solid #777 !important;
+    padding: 7px 8px !important;
+    line-height: 1.45 !important;
+  }
+
+  .pm-print-box-title {
+    font-size: 7.5pt !important;
+    font-weight: 800 !important;
+    letter-spacing: .08em !important;
+    margin-bottom: 3px !important;
+  }
+
+  .pm-print-supplier-name { font-size: 10pt !important; font-weight: 800 !important; }
+
+  .pm-print-table {
+    display: table !important;
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    margin: 0 !important;
+    font-size: 7.5pt !important;
+  }
+
+  .pm-print-table thead { display: table-header-group !important; }
+  .pm-print-table tbody { display: table-row-group !important; }
+  .pm-print-table tr { display: table-row !important; page-break-inside: avoid !important; break-inside: avoid !important; }
+
+  .pm-print-table th,
+  .pm-print-table td {
+    display: table-cell !important;
+    border: 1px solid #777 !important;
+    padding: 4px !important;
+    vertical-align: top !important;
+    line-height: 1.25 !important;
+    background: #fff !important;
+    word-break: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .pm-print-table th {
+    background: #eee !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
+  }
+
+  .pm-print-table th:nth-child(1), .pm-print-table td:nth-child(1) { width: 4% !important; }
+  .pm-print-table th:nth-child(2), .pm-print-table td:nth-child(2) { width: 13% !important; }
+  .pm-print-table th:nth-child(3), .pm-print-table td:nth-child(3) { width: 16% !important; }
+  .pm-print-table th:nth-child(4), .pm-print-table td:nth-child(4) { width: 9% !important; }
+  .pm-print-table th:nth-child(5), .pm-print-table td:nth-child(5) { width: 8% !important; }
+  .pm-print-table th:nth-child(6), .pm-print-table td:nth-child(6) { width: 5% !important; }
+  .pm-print-table th:nth-child(7), .pm-print-table td:nth-child(7) { width: 8% !important; }
+  .pm-print-table th:nth-child(8), .pm-print-table td:nth-child(8) { width: 7% !important; }
+  .pm-print-table th:nth-child(9), .pm-print-table td:nth-child(9),
+  .pm-print-table th:nth-child(10), .pm-print-table td:nth-child(10),
+  .pm-print-table th:nth-child(11), .pm-print-table td:nth-child(11) { width: 6% !important; }
+  .pm-print-table th:nth-child(12), .pm-print-table td:nth-child(12) { width: 8% !important; }
+  .pm-print-table th:nth-child(13), .pm-print-table td:nth-child(13) { width: 8% !important; }
+
+  .pm-print-table td:nth-child(2),
+  .pm-print-table td:nth-child(3),
+  .pm-print-table td:nth-child(4),
+  .pm-print-table td:nth-child(5) {
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .pm-print-right { text-align: right !important; white-space: nowrap !important; }
+  .pm-print-strong { font-weight: 800 !important; }
+
+  .pm-print-summary {
+    display: flex !important;
+    justify-content: space-between !important;
+    gap: 20px !important;
+    margin-top: 10px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid #777 !important;
+  }
+
+  .pm-print-summary-right {
+    width: 235px !important;
+    margin-left: auto !important;
+  }
+
+  .pm-print-summary-right > div {
+    display: flex !important;
+    justify-content: space-between !important;
+    gap: 15px !important;
+    padding: 2px 0 !important;
+  }
+
+  .pm-print-grand-total {
+    margin-top: 4px !important;
+    padding-top: 5px !important;
+    border-top: 2px solid #222 !important;
+    font-size: 10.5pt !important;
+    font-weight: 800 !important;
+  }
+
+  .pm-print-header,
+  .pm-print-parties,
+  .pm-print-table,
+  .pm-print-summary {
+    width: 100% !important;
+  }
+
+  .pm-print-header {
+    padding-top: 0 !important;
+    padding-bottom: 9px !important;
+    margin-bottom: 9px !important;
+  }
+
+  .pm-print-parties {
+    gap: 10px !important;
+    margin-bottom: 11px !important;
+  }
+
+  .pm-print-box {
+    padding: 8px 9px !important;
+  }
+
+  .pm-print-summary {
+    margin-top: 11px !important;
+    padding-top: 9px !important;
+  }
+}

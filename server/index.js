@@ -26,6 +26,11 @@ app.use('/api/supplier-payment', require('./routes/supplierPayment.route'));
 app.use('/api/sales',            require('./routes/sale.route'));
 app.use('/api/buyback',          require('./routes/buyback.route'));
 
+app.use('/api/sale-returns',      require('./routes/saleReturn.route'));
+app.use('/api/company',           require('./routes/company.route'));
+
+
+
 
 
 // Health check
