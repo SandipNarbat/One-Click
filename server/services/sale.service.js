@@ -2,9 +2,6 @@ const prisma = require("../prisma/prisma");
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
-// Payment-mode detail fields are all nullable on Sale — this just pulls
-// whichever ones the frontend sent, regardless of paymentType, so callers
-// don't need a big if/else per mode.
 function buildPaymentFields(data) {
   return {
     cashTendered: data.cashTendered != null ? Number(data.cashTendered) : null,
@@ -26,10 +23,6 @@ function buildPaymentFields(data) {
   };
 }
 
-// ── Invoice Number Generator ──────────────────────────────────
-// Generates inside the given transaction client so the read-then-write is
-// protected; combined with the retry loop in createSale, this avoids two
-// concurrent sales being handed the same INV-XXXX number.
 async function generateInvoiceNo(tx) {
   const last = await tx.sale.findFirst({ orderBy: { id: "desc" } });
   if (!last || !last.invoiceNo) return "INV-0001";
@@ -49,10 +42,6 @@ async function getAvailableQty(tx, productId) {
   return (agg._sum.qtyIn || 0) - (agg._sum.qtyOut || 0);
 }
 
-// Looks up a scanned IMEI/Serial in PurchaseIMEI and confirms it's actually
-// "available" — using the status field your schema already has for this,
-// rather than a separate existence lookup. Returns the PurchaseIMEI row so
-// the caller can link SaleIMEI back to it and flip its status.
 async function assertImeiAvailable(tx, trackingNumber) {
   const purchaseImei = await tx.purchaseIMEI.findUnique({ where: { trackingNumber } });
   if (!purchaseImei) {
@@ -64,12 +53,7 @@ async function assertImeiAvailable(tx, trackingNumber) {
   return purchaseImei;
 }
 
-// Validates every line item before anything is written: sufficient qty in
-// stock for non-serialized items, and each IMEI/Serial is purchased +
-// currently "available" for serialized items. Throws on the first problem
-// found so a sale never gets partially created against stock it doesn't
-// actually have. Returns a lookup of trackingNumber -> PurchaseIMEI row so
-// createSaleWithNo/updateSale don't have to re-query it.
+
 async function validateItemsAgainstStock(tx, items) {
   const purchaseImeiByTrackingNumber = {};
 
@@ -87,9 +71,7 @@ async function validateItemsAgainstStock(tx, items) {
       }
     } else if (item.productId) {
       const available = await getAvailableQty(tx, Number(item.productId));
-      // When updating, the previous sale's ledger rows were already
-      // deleted by the caller before this runs, so `available` here
-      // already reflects true current stock.
+    
       if (available < qty) {
         throw new Error(`"${item.itemName}" — only ${available} in stock, cannot sell ${qty}.`);
       }
@@ -168,9 +150,6 @@ async function createSaleWithNo(tx, invoiceNo, data) {
   return sale;
 }
 
-// Shared by create + update: writes SaleItem rows, SaleIMEI rows (flipping
-// the linked PurchaseIMEI to "sold"), and StockLedger qtyOut rows for
-// non-serialized items.
 async function createSaleItems(tx, saleId, invoiceNo, items, purchaseImeiByTrackingNumber) {
   for (const item of items) {
     const saleItem = await tx.saleItem.create({
@@ -224,12 +203,6 @@ async function createSaleItems(tx, saleId, invoiceNo, items, purchaseImeiByTrack
       }
     }
 
-    // Stock Ledger — sale reduces stock (qtyOut), mirrors how
-    // purchase.service.js adds stock (qtyIn) on the way in. Written for
-    // every item with a productId, serialized or not — PurchaseIMEI.status
-    // tracks *which specific unit* is sold, StockLedger tracks the
-    // *running quantity* for reports/dashboards. Both need to move
-    // together, same as the purchase side already does.
     if (item.productId) {
       await tx.stockLedger.create({
         data: {
@@ -283,9 +256,6 @@ async function updateSale(id, data) {
     const existingSale = await tx.sale.findUnique({ where: { id } });
     if (!existingSale) throw new Error("Sale not found");
 
-    // Release everything this sale previously held — return each sold
-    // IMEI to "available" and delete the old qty-based stock ledger rows —
-    // before validating the new item list against availability.
     const existingItems = await tx.saleItem.findMany({
       where: { saleId: id },
       include: { imeis: true },
@@ -407,12 +377,6 @@ async function searchSales(query) {
     orderBy: { createdAt: "desc" },
   });
 }
-
-// ── Scan-to-add lookup ──────────────────────────────────────────
-// Looks up a scanned barcode/IMEI against real stock data for the Sales
-// Entry scan flow. Tries an exact IMEI/Serial match first (must still be
-// "available"); falls back to the most recent purchase batch carrying
-// that barcode for non-serialized items. Returns null if nothing matches.
 async function lookupItemByCode(code) {
   const trimmed = String(code || "").trim();
   if (!trimmed) return null;

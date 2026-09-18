@@ -2,6 +2,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { purchaseReturnAPI, supplierAPI } from '../api/axios';
 import MasterLayout from '../components/MasterLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
 import '../styles/masterStyles.css';
 import './PurchaseReturn.css';
 import './PrintReport.css';
@@ -9,10 +11,9 @@ import './PrintReport.css';
 const REASONS = ['Damaged', 'Defective', 'Wrong Item', 'Excess Stock', 'Expired', 'Other'];
 const RETURN_MODES = ['Credit Note', 'Replacement', 'Cash Refund'];
 
-// Flatten a purchase's returnable items into selectable rows.
-// IMEI products → one row per available IMEI (qty fixed at 1).
-// Qty products (accessories) → one row per line with an editable return qty.
 const buildRows = (purchase) => {
+    // const pageRef = useRef(null);
+  // useEnterNavigation(pageRef);
   if (!purchase?.returnableItems) return [];
   const imeiRows = (purchase.returnableItems.imeiItems || []).map((im) => ({
     key: `i-${im.id}`,

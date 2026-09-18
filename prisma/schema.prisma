@@ -267,7 +267,8 @@ model SaleItem {
   createdAt DateTime @default(now())
 
   imeis       SaleIMEI[]
-  returnItems SaleReturnItem[]
+  returnedQty  Float @default(0)
+  returnItems SaleReturnItem[]  
 
   @@map("sale_items")
 }
@@ -785,4 +786,28 @@ model BuyBack {
   @@index([status])
   @@index([imei1])
   @@map("buybacks")
+}
+
+model Company {
+  id          Int      @id @default(autoincrement())
+
+  name        String
+  address     String?
+  city        String?
+  state       String?
+  pincode     String?
+  phone       String?
+  email       String?
+  gstin       String?
+  pan         String?
+
+  bankName    String?
+  accountNo   String?
+  ifsc        String?
+  branch      String?
+
+  logo        String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

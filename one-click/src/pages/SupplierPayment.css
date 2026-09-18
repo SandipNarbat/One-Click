@@ -1,4 +1,3 @@
-
 /* src/pages/SupplierPayment.css */
 
 .sp-section-label {
@@ -10,7 +9,9 @@
 }
 
 /* Top row */
-.sp-top-row { align-items: flex-end; }
+.sp-top-row {
+  align-items: flex-end;
+}
 
 .sp-toggle {
   display: flex;
@@ -32,8 +33,14 @@
   transition: background 0.15s, color 0.15s;
 }
 
-.sp-toggle-btn + .sp-toggle-btn { border-left: 1px solid var(--border-button); }
-.sp-toggle-on { background: #4f46e5; color: #fff; }
+.sp-toggle-btn+.sp-toggle-btn {
+  border-left: 1px solid var(--border-button);
+}
+
+.sp-toggle-on {
+  background: #4f46e5;
+  color: #fff;
+}
 
 .sp-outstanding-box {
   background: rgba(16, 185, 129, 0.12);
@@ -54,7 +61,11 @@
   margin-bottom: 3px;
 }
 
-.sp-ob-value { font-size: 18px; font-weight: 800; color: #10b981; }
+.sp-ob-value {
+  font-size: 18px;
+  font-weight: 800;
+  color: #10b981;
+}
 
 /* Metric cards */
 .sp-cards {
@@ -89,19 +100,41 @@
   color: var(--text-heading);
 }
 
-.sp-card-sm { font-size: 15px; }
+.sp-card-sm {
+  font-size: 15px;
+}
 
-.sp-card-purple { border-left-color: #7c6ff7; }
-.sp-card-purple .sp-card-value { color: #8b7ff9; }
+.sp-card-purple {
+  border-left-color: #7c6ff7;
+}
 
-.sp-card-red { border-left-color: #f87171; }
-.sp-card-red .sp-card-value { color: #f87171; }
+.sp-card-purple .sp-card-value {
+  color: #8b7ff9;
+}
 
-.sp-card-amber { border-left-color: #f59e0b; }
-.sp-card-amber .sp-card-value { color: #f59e0b; }
+.sp-card-red {
+  border-left-color: #f87171;
+}
 
-.sp-card-green { border-left-color: #10b981; }
-.sp-card-green .sp-card-value { color: #10b981; }
+.sp-card-red .sp-card-value {
+  color: #f87171;
+}
+
+.sp-card-amber {
+  border-left-color: #f59e0b;
+}
+
+.sp-card-amber .sp-card-value {
+  color: #f59e0b;
+}
+
+.sp-card-green {
+  border-left-color: #10b981;
+}
+
+.sp-card-green .sp-card-value {
+  color: #10b981;
+}
 
 /* Invoice tools */
 .sp-count-pill {
@@ -121,21 +154,61 @@
   flex-wrap: wrap;
 }
 
-.sp-auto-wrap { display: flex; gap: 6px; align-items: center; }
-.sp-auto-wrap .ms-input { width: 160px; }
-.sp-search { width: 200px; }
+.sp-auto-wrap {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.sp-auto-wrap .ms-input {
+  width: 160px;
+}
+
+.sp-search {
+  width: 200px;
+}
 
 /* Table helpers */
-.sp-c { text-align: center !important; }
-.sp-r { text-align: right !important; }
-.sp-bold { font-weight: 700; }
-.sp-blue { color: #38bdf8; }
-.sp-muted { color: var(--text-muted); }
-.sp-alloc-val { color: #10b981; font-weight: 700; }
-.sp-alloc-input { width: 110px; padding: 6px 8px !important; text-align: right; }
-.sp-amount { font-weight: 700; text-align: right; }
+.sp-c {
+  text-align: center !important;
+}
 
-.sp-days { color: var(--text-secondary); font-size: 11px; }
+.sp-r {
+  text-align: right !important;
+}
+
+.sp-bold {
+  font-weight: 700;
+}
+
+.sp-blue {
+  color: #38bdf8;
+}
+
+.sp-muted {
+  color: var(--text-muted);
+}
+
+.sp-alloc-val {
+  color: #10b981;
+  font-weight: 700;
+}
+
+.sp-alloc-input {
+  width: 110px;
+  padding: 6px 8px !important;
+  text-align: right;
+}
+
+.sp-amount {
+  font-weight: 700;
+  text-align: right;
+}
+
+.sp-days {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
 
 .sp-days-over {
   color: #f87171;
@@ -165,9 +238,17 @@
   gap: 4px;
 }
 
-.sp-card-label { font-size: 10px; }
-.sp-card-value { font-size: 19px; }
-.sp-card-sm { font-size: 14px; }
+.sp-card-label {
+  font-size: 10px;
+}
+
+.sp-card-value {
+  font-size: 19px;
+}
+
+.sp-card-sm {
+  font-size: 14px;
+}
 
 /* Outstanding Invoices gets the main visual area */
 .ms-table-card.mt-16:has(.sp-table) {
@@ -189,7 +270,9 @@
   overflow-x: auto;
 }
 
-.sp-table { min-width: 1050px; }
+.sp-table {
+  min-width: 1050px;
+}
 
 .sp-table .ms-th {
   height: 32px;
@@ -234,19 +317,15 @@
     overflow-x: hidden;
     display: grid;
     grid-template-columns:
-      minmax(230px, 1.65fr)
-      minmax(145px, 0.95fr)
-      minmax(190px, 1.05fr)
-      minmax(190px, 1.05fr)
-      repeat(5, minmax(105px, 0.72fr));
+      minmax(230px, 1.65fr) minmax(145px, 0.95fr) minmax(190px, 1.05fr) minmax(190px, 1.05fr) repeat(5, minmax(105px, 0.72fr));
     gap: 7px;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-page-header {
+  .ms-page:has(.sp-top-row)>.ms-page-header {
     grid-column: 1 / -1;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+  .ms-page:has(.sp-top-row)>.ms-form-card:has(.sp-top-row) {
     display: contents;
   }
 
@@ -254,7 +333,7 @@
     display: contents;
   }
 
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field {
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field {
     min-width: 0;
     width: auto;
     margin: 0;
@@ -262,24 +341,35 @@
     box-sizing: border-box;
   }
 
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(1) { grid-column: 1; }
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(2) { grid-column: 2; }
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(3) { grid-column: 3; }
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(4) { grid-column: 4; }
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field:nth-child(1) {
+    grid-column: 1;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field:nth-child(2) {
+    grid-column: 2;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field:nth-child(3) {
+    grid-column: 3;
+  }
+
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field:nth-child(4) {
+    grid-column: 4;
+  }
 
   /* Hide duplicate green total-outstanding box */
-  .ms-page:has(.sp-top-row) .sp-top-row > .sp-outstanding-box {
+  .ms-page:has(.sp-top-row) .sp-top-row>.sp-outstanding-box {
     display: none;
   }
 
   /* Put the five metric cards into columns 5-9 */
-  .ms-page:has(.sp-top-row) > .sp-cards {
+  .ms-page:has(.sp-top-row)>.sp-cards {
     display: contents;
     width: auto;
     margin: 0;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card {
     min-width: 0;
     width: auto;
     max-width: none;
@@ -296,20 +386,34 @@
     justify-content: center;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(1) { grid-column: 5; }
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(2) { grid-column: 6; }
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(3) { grid-column: 7; }
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(4) { grid-column: 8; }
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(5) { grid-column: 9; }
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(1) {
+    grid-column: 5;
+  }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card .sp-card-label {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(2) {
+    grid-column: 6;
+  }
+
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(3) {
+    grid-column: 7;
+  }
+
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(4) {
+    grid-column: 8;
+  }
+
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(5) {
+    grid-column: 9;
+  }
+
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card .sp-card-label {
     font-size: 8px;
     line-height: 1;
     letter-spacing: .025em;
     white-space: nowrap;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card .sp-card-value {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card .sp-card-value {
     font-size: 12px;
     line-height: 1;
     font-weight: 750;
@@ -319,12 +423,12 @@
   }
 
   /* Oldest / Latest invoice dates slightly smaller so they never clip */
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(3) .sp-card-value,
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(4) .sp-card-value {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(3) .sp-card-value,
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(4) .sp-card-value {
     font-size: 12px;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card .sp-card-sm {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card .sp-card-sm {
     font-size: 8px;
   }
 
@@ -357,7 +461,7 @@
   }
 
   /* Large invoice table — Supplier Payment page only */
-  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) {
+  .ms-page:has(.sp-top-row)>.ms-table-card:has(.sp-table) {
     grid-column: 1 / -1;
     width: 100%;
     min-width: 0;
@@ -367,13 +471,13 @@
     flex-direction: column;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) .ms-table-header {
+  .ms-page:has(.sp-top-row)>.ms-table-card:has(.sp-table) .ms-table-header {
     min-height: 42px;
     padding: 7px 10px;
     flex: 0 0 auto;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) .ms-table-wrap {
+  .ms-page:has(.sp-top-row)>.ms-table-card:has(.sp-table) .ms-table-wrap {
     flex: 1 1 auto;
     min-height: 300px;
     overflow-x: auto;
@@ -395,7 +499,7 @@
     font-size: 10px;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) .ms-table-footer {
+  .ms-page:has(.sp-top-row)>.ms-table-card:has(.sp-table) .ms-table-footer {
     min-height: 34px;
     padding: 7px 10px;
     box-sizing: border-box;
@@ -411,7 +515,7 @@
     overflow-x: hidden;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+  .ms-page:has(.sp-top-row)>.ms-form-card:has(.sp-top-row) {
     display: block;
   }
 
@@ -420,14 +524,14 @@
     flex-wrap: wrap;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards {
+  .ms-page:has(.sp-top-row)>.sp-cards {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 7px;
     margin-top: 7px;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card {
     grid-column: auto;
     min-width: 0;
     min-height: 55px;
@@ -443,7 +547,7 @@
     overflow-x: hidden;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+  .ms-page:has(.sp-top-row)>.ms-form-card:has(.sp-top-row) {
     display: block;
   }
 
@@ -452,27 +556,28 @@
     flex-wrap: wrap;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards {
+  .ms-page:has(.sp-top-row)>.sp-cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
     margin-top: 7px;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card {
     grid-column: auto;
     min-width: 0;
     min-height: 55px;
     height: auto;
   }
 }
-.ms-page:has(.sp-top-row) > .ms-form-card.mt-16 {
-    grid-column: 1 / -1 !important;
-    width: 100% !important;
+
+.ms-page:has(.sp-top-row)>.ms-form-card.mt-16 {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
 }
 
 @media (max-width: 560px) {
-  .ms-page:has(.sp-top-row) > .sp-cards {
+  .ms-page:has(.sp-top-row)>.sp-cards {
     grid-template-columns: 1fr;
   }
 }
@@ -518,101 +623,241 @@
    PRINT-ONLY LEDGER
    ═══════════════════════════════════════════ */
 
-.sp-print-only { display: none; }
+.sp-print-only {
+  display: none !important;
+}
 
 @media print {
-  @page { size: A4 portrait; margin: 12mm; }
-
-  html, body, #root,
-  .app-shell, .app-content,
-  .ml-shell,  .ml-content {
-    background: #fff !important;
-    color: #111 !important;
+  @page {
+    size: A4 portrait;
+    margin: 0;
   }
 
-  * { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
-
-  .app-navbar,
-  .app-footer,
-  .ml-sidebar,
-  .ms-page,
-  .ms-toast   { display: none !important; }
-
+  html,
+  body,
+  #root,
   .app-shell,
   .app-content,
   .ml-shell,
   .ml-content {
     display: block !important;
-    min-height: 0 !important;
-    height: auto !important;
-    overflow: visible !important;
-    padding: 0 !important;
-    margin:  0 !important;
+    position: static !important;
     width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .app-navbar,
+  .app-footer,
+  .ml-sidebar,
+  .ms-page,
+  .ms-toast {
+    display: none !important;
   }
 
   .sp-print-only {
     display: block !important;
-    width: 100%;
-    background: #fff;
-    color: #111;
-    font-family: 'Segoe UI', Arial, sans-serif;
-    font-size: 9pt;
+    visibility: visible !important;
+    position: absolute !important;
+    top: 10mm !important;
+    left: 12mm !important;
+    width: calc(100% - 24mm) !important;
+    max-width: calc(100% - 24mm) !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    background: #fff !important;
+    color: #111 !important;
+    font-family: Arial, "Segoe UI", sans-serif !important;
+    font-size: 9pt !important;
+    line-height: 1.3 !important;
+  }
+
+  .sp-print-only,
+  .sp-print-only * {
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #111 !important;
+    text-shadow: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .sp-ph-title {
-    text-align: center;
-    font-size: 14pt;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    margin-bottom: 10px;
+    display: block !important;
+    width: 100% !important;
+    margin: 0 0 7px 0 !important;
+    padding: 0 !important;
+    text-align: center !important;
+    font-size: 16pt !important;
+    line-height: 1.1 !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
   }
 
   .sp-ph-account,
   .sp-ph-range {
-    text-align: center;
-    font-size: 9.5pt;
-    margin-bottom: 4px;
+    display: block !important;
+    width: 100% !important;
+    margin: 0 0 4px 0 !important;
+    padding: 0 !important;
+    text-align: center !important;
+    font-size: 9pt !important;
+    line-height: 1.35 !important;
+  }
+
+  .sp-ph-account strong,
+  .sp-ph-range strong {
+    font-weight: 800 !important;
   }
 
   .sp-lt {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 14px;
-    font-size: 8.5pt;
+    display: table !important;
+    visibility: visible !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 10px 0 0 0 !important;
+    padding: 0 !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    table-layout: fixed !important;
+    background: #fff !important;
+    color: #111 !important;
+    font-family: Arial, "Segoe UI", sans-serif !important;
+    font-size: 8.5pt !important;
+    line-height: 1.25 !important;
   }
 
-  .sp-lt-th {
-    background: #f1f5f9;
-    border: 1px solid #94a3b8;
-    padding: 5px 6px;
-    font-weight: 700;
-    text-align: left;
+  .sp-lt thead {
+    display: table-header-group !important;
   }
 
-  .sp-lt-td {
-    border: 1px solid #cbd5e1;
-    padding: 4px 6px;
-    vertical-align: top;
+  .sp-lt tbody {
+    display: table-row-group !important;
   }
 
-  .sp-lt-particulars { width: 32%; }
-  .sp-lt-r { text-align: right; font-variant-numeric: tabular-nums; }
-  .sp-lt-bold { font-weight: 700; }
+  .sp-lt tr {
+    display: table-row !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .sp-lt th,
+  .sp-lt td {
+    display: table-cell !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #111 !important;
+    background: #fff !important;
+    border: 1px solid #777 !important;
+    padding: 5px 7px !important;
+    vertical-align: top !important;
+    line-height: 1.3 !important;
+    box-sizing: border-box !important;
+  }
+
+  .sp-lt th {
+    background: #eee !important;
+    border-color: #555 !important;
+    font-size: 8pt !important;
+    font-weight: 800 !important;
+    padding: 6px 7px !important;
+    white-space: nowrap !important;
+  }
+
+  .sp-lt th:nth-child(1),
+  .sp-lt td:nth-child(1) { width: 13% !important; }
+
+  .sp-lt th:nth-child(2),
+  .sp-lt td:nth-child(2) { width: 16% !important; }
+
+  .sp-lt th:nth-child(3),
+  .sp-lt td:nth-child(3) { width: 31% !important; }
+
+  .sp-lt th:nth-child(4),
+  .sp-lt td:nth-child(4),
+  .sp-lt th:nth-child(5),
+  .sp-lt td:nth-child(5) { width: 12% !important; }
+
+  .sp-lt th:nth-child(6),
+  .sp-lt td:nth-child(6) { width: 16% !important; }
+
+  .sp-lt-particulars {
+    width: 31% !important;
+  }
+
+  .sp-lt-r {
+    text-align: right !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  .sp-lt-bold {
+    font-weight: 800 !important;
+  }
 
   .sp-lt-total .sp-lt-td {
-    background: #f1f5f9;
-    font-weight: 800;
-    border-top: 2px solid #475569;
+    background: #eee !important;
+    color: #111 !important;
+    font-weight: 800 !important;
+    border-top: 2px solid #333 !important;
+  }
+
+  .sp-lt-particulars div {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.3 !important;
+  }
+
+  .sp-print-only,
+  .sp-print-only table,
+  .sp-print-only tbody,
+  .sp-print-only tr {
+    overflow: visible !important;
   }
 }
 
+@media print {
+  .sp-print-only table {
+    display: table !important;
+    visibility: visible !important;
+  }
+
+  .sp-print-only thead {
+    display: table-header-group !important;
+  }
+
+  .sp-print-only tbody {
+    display: table-row-group !important;
+  }
+
+  .sp-print-only tr {
+    display: table-row !important;
+  }
+
+  .sp-print-only th,
+  .sp-print-only td {
+    display: table-cell !important;
+  }
+}
 
 /* ============================================================
    FINAL SUPPLIER PAYMENT LAYOUT FIX
    ------------------------------------------------------------
    The Supplier/Payment form contains TWO rows:
-     1) sp-top-row       -> supplier + payment + allocation + ref
+     1) sp-top-row       -> supplier + payment + allocation + refedeia
      2) sp-datewise-row  -> from/to + outstanding + show/print
    The previous display:contents rule flattened BOTH rows into
    the 9-column grid, which caused the datewise controls to sit
@@ -633,11 +878,7 @@
 
     display: grid !important;
     grid-template-columns:
-      minmax(240px, 1.75fr)
-      minmax(145px, .95fr)
-      minmax(185px, 1.05fr)
-      minmax(190px, 1.10fr)
-      repeat(5, minmax(105px, .72fr)) !important;
+      minmax(240px, 1.75fr) minmax(145px, .95fr) minmax(185px, 1.05fr) minmax(190px, 1.10fr) repeat(5, minmax(105px, .72fr)) !important;
 
     column-gap: 7px !important;
     row-gap: 8px !important;
@@ -645,14 +886,14 @@
   }
 
   /* Header */
-  .ms-page:has(.sp-top-row) > .ms-page-header {
+  .ms-page:has(.sp-top-row)>.ms-page-header {
     grid-column: 1 / -1 !important;
     grid-row: 1 !important;
     width: 100% !important;
   }
 
   /* Allow the form card's two rows to become grid items */
-  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+  .ms-page:has(.sp-top-row)>.ms-form-card:has(.sp-top-row) {
     display: contents !important;
   }
 
@@ -661,7 +902,7 @@
     display: contents !important;
   }
 
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field {
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field {
     min-width: 0 !important;
     width: auto !important;
     margin: 0 !important;
@@ -670,34 +911,34 @@
     grid-row: 2 !important;
   }
 
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(1) {
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field:nth-child(1) {
     grid-column: 1 !important;
   }
 
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(2) {
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field:nth-child(2) {
     grid-column: 2 !important;
   }
 
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(3) {
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field:nth-child(3) {
     grid-column: 3 !important;
   }
 
-  .ms-page:has(.sp-top-row) .sp-top-row > .ms-field:nth-child(4) {
+  .ms-page:has(.sp-top-row) .sp-top-row>.ms-field:nth-child(4) {
     grid-column: 4 !important;
   }
 
-  .ms-page:has(.sp-top-row) .sp-top-row > .sp-outstanding-box {
+  .ms-page:has(.sp-top-row) .sp-top-row>.sp-outstanding-box {
     display: none !important;
   }
 
   /* Summary cards: same row as the four input fields */
-  .ms-page:has(.sp-top-row) > .sp-cards {
+  .ms-page:has(.sp-top-row)>.sp-cards {
     display: contents !important;
     width: auto !important;
     margin: 0 !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card {
     grid-row: 2 !important;
     min-width: 0 !important;
     width: auto !important;
@@ -716,34 +957,34 @@
     justify-content: center !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(1) {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(1) {
     grid-column: 5 !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(2) {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(2) {
     grid-column: 6 !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(3) {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(3) {
     grid-column: 7 !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(4) {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(4) {
     grid-column: 8 !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(5) {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(5) {
     grid-column: 9 !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card .sp-card-label {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card .sp-card-label {
     font-size: 7px !important;
     line-height: 1 !important;
     letter-spacing: .025em !important;
     white-space: nowrap !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card .sp-card-value {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card .sp-card-value {
     font-size: 12px !important;
     line-height: 1.05 !important;
     font-weight: 750 !important;
@@ -752,8 +993,8 @@
     text-overflow: ellipsis !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(3) .sp-card-value,
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card:nth-child(4) .sp-card-value {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(3) .sp-card-value,
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card:nth-child(4) .sp-card-value {
     font-size: 10px !important;
   }
 
@@ -805,13 +1046,13 @@
     border-top: 1px dashed var(--border-color) !important;
   }
 
-  .ms-page:has(.sp-top-row) .sp-datewise-row > .ms-field {
+  .ms-page:has(.sp-top-row) .sp-datewise-row>.ms-field {
     min-width: 0 !important;
     margin: 0 !important;
   }
 
-  .ms-page:has(.sp-top-row) .sp-datewise-row > .ms-field:nth-child(1),
-  .ms-page:has(.sp-top-row) .sp-datewise-row > .ms-field:nth-child(2) {
+  .ms-page:has(.sp-top-row) .sp-datewise-row>.ms-field:nth-child(1),
+  .ms-page:has(.sp-top-row) .sp-datewise-row>.ms-field:nth-child(2) {
     flex: 0 1 190px !important;
   }
 
@@ -841,7 +1082,7 @@
   /* ----------------------------------------------------------
      OUTSTANDING INVOICE TABLE — FULL WIDTH BELOW DATEWISE ROW
      ---------------------------------------------------------- */
-  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) {
+  .ms-page:has(.sp-top-row)>.ms-table-card:has(.sp-table) {
     grid-column: 1 / -1 !important;
     grid-row: 4 !important;
 
@@ -854,13 +1095,13 @@
     flex-direction: column !important;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) .ms-table-header {
+  .ms-page:has(.sp-top-row)>.ms-table-card:has(.sp-table) .ms-table-header {
     min-height: 42px !important;
     padding: 7px 10px !important;
     flex: 0 0 auto !important;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-table-card:has(.sp-table) .ms-table-wrap {
+  .ms-page:has(.sp-top-row)>.ms-table-card:has(.sp-table) .ms-table-wrap {
     flex: 1 1 auto !important;
     min-height: 300px !important;
     overflow-x: auto !important;
@@ -869,7 +1110,7 @@
   /* ----------------------------------------------------------
      PAYMENT DETAILS — FULL WIDTH
      ---------------------------------------------------------- */
-  .ms-page:has(.sp-top-row) > .ms-form-card.mt-16 {
+  .ms-page:has(.sp-top-row)>.ms-form-card.mt-16 {
     grid-column: 1 / -1 !important;
     width: 100% !important;
     min-width: 0 !important;
@@ -878,12 +1119,12 @@
 
   /* The first form card is display:contents, so this selector
      must NOT accidentally affect it. */
-  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+  .ms-page:has(.sp-top-row)>.ms-form-card:has(.sp-top-row) {
     margin: 0 !important;
   }
 
   /* Actions full width */
-  .ms-page:has(.sp-top-row) > .ms-action-bar {
+  .ms-page:has(.sp-top-row)>.ms-action-bar {
     grid-column: 1 / -1 !important;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -902,7 +1143,7 @@
     overflow-x: hidden !important;
   }
 
-  .ms-page:has(.sp-top-row) > .ms-form-card:has(.sp-top-row) {
+  .ms-page:has(.sp-top-row)>.ms-form-card:has(.sp-top-row) {
     display: block !important;
   }
 
@@ -916,14 +1157,14 @@
     flex-wrap: wrap !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards {
+  .ms-page:has(.sp-top-row)>.sp-cards {
     display: grid !important;
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     gap: 7px !important;
     margin-top: 7px !important;
   }
 
-  .ms-page:has(.sp-top-row) > .sp-cards > .sp-card {
+  .ms-page:has(.sp-top-row)>.sp-cards>.sp-card {
     grid-column: auto !important;
     grid-row: auto !important;
     min-width: 0 !important;
@@ -933,13 +1174,37 @@
 }
 
 @media (max-width: 850px) {
-  .ms-page:has(.sp-top-row) > .sp-cards {
+  .ms-page:has(.sp-top-row)>.sp-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
 
 @media (max-width: 560px) {
-  .ms-page:has(.sp-top-row) > .sp-cards {
+  .ms-page:has(.sp-top-row)>.sp-cards {
     grid-template-columns: 1fr !important;
+  }
+}
+
+@media print {
+  .sp-print-only table {
+    display: table !important;
+    visibility: visible !important;
+  }
+
+  .sp-print-only thead {
+    display: table-header-group !important;
+  }
+
+  .sp-print-only tbody {
+    display: table-row-group !important;
+  }
+
+  .sp-print-only tr {
+    display: table-row !important;
+  }
+
+  .sp-print-only th,
+  .sp-print-only td {
+    display: table-cell !important;
   }
 }

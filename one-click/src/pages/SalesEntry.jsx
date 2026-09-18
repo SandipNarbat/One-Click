@@ -4,6 +4,8 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { saleAPI, customerAPI, salesPersonAPI, productAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import Saleslayout from '../components/Saleslayout';
+import TaxInvoicePrint from '../components/TaxInvoicePrint';
+import { useCompany } from '../components/CompanyContext';
 import '../styles/masterStyles.css';
 import './SalesEntry.css';
 
@@ -14,7 +16,7 @@ const EMPTY_FORM = {
   taxJurisdiction: 'INTRA', // INTRA = CGST+SGST, INTER = IGST — set once per invoice
   priceList: 'Default',
   customerId: '',
-  customerName: 'Walk-in Customer',
+  customerName: '',
   customerMobile: '',
   customerEmail: '',
   customerGstNo: '',
@@ -85,6 +87,7 @@ export default function SalesEntry() {
   const [items, setItems] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.items?.length ? d.items : []; });
   const [draftItem, setDraftItem] = useState(() => { const d = readDraft(DRAFT_KEY); return d?.draftItem ? { ...newItem(), ...d.draftItem } : newItem(); });
   const [editingIndex, setEditingIndex] = useState(null);
+  const [selectedItemIndex, setSelectedItemIndex] = useState(null);
   const [hasDraft] = useState(() => { const d = readDraft(DRAFT_KEY); return !!(d?.form && Object.values(d.form).some(v => v !== '' && v !== null)); });
   const [customers, setCustomers] = useState([]);
   const [salesPersons, setSalesPersons] = useState([]);
@@ -99,6 +102,7 @@ export default function SalesEntry() {
   const [scanValue, setScanValue] = useState('');
   const [scanSuggestions, setScanSuggestions] = useState([]);
   const [finalRateInput, setFinalRateInput] = useState('');
+  const [showTaxInvoice, setShowTaxInvoice] = useState(false);
 
   const scanRef = useRef(null);
   const itemNameRef = useRef(null);
@@ -111,6 +115,7 @@ export default function SalesEntry() {
   const customerNameRef = useRef(null);
   const pageRef = useRef(null);
 
+  const { company } = useCompany();   //COMPANY DETAILS
   const today = new Date().toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
   }).replace(/ /g, '/');
@@ -158,6 +163,13 @@ export default function SalesEntry() {
       hasData ? saveDraft(DRAFT_KEY, { form, items, draftItem }) : clearDraft(DRAFT_KEY);
     }
   }, [form, items, draftItem, selected]); // eslint-disable-line
+
+  useEffect(() => {
+  const afterPrint = () => setShowTaxInvoice(false);
+  window.addEventListener('afterprint', afterPrint);
+  return () => window.removeEventListener('afterprint', afterPrint);
+}, []);
+
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -341,10 +353,7 @@ export default function SalesEntry() {
     updated.model = found.model || '';
     updated.color = found.colour || '';
     updated.hsnCode = found.hsnCode || '';
-    // FIX: `price` is the field every calculation (Amount, CGST, SGST) is
-    // built from — it must be the SELLING rate, not the cost. Purchase
-    // cost is reference-only and lives in the separate purchasePrice
-    // fields below, which never feed into any tax/amount math.
+
     updated.price = String(found.suggestedPrice || '');
     updated.purchasePrice = String(found.lastPurchaseRate || '');
     updated.purchasePriceInclTax = String(found.lastPurchaseRateInclTax || '');
@@ -355,13 +364,9 @@ export default function SalesEntry() {
       updated.qty = '1';
       setImeiConfirmed(true);
     } else {
-      // Barcode/name match found the PRODUCT, but not a specific
-      // serialized unit — if this product turns out to need one, the
-      // IMEI/Serial cell still needs its own scan + validation.
+
       setImeiConfirmed(false);
     }
-    // Re-run the complete calculator after lookup so the draft itself has
-    // populated CGST/SGST/IGST/discount/amount values before it is committed.
     updated = computeItem(updated, 'price', updated.price);
     setFinalRateInput(updated.amount || '');
     setDraftItem(updated);
@@ -386,10 +391,6 @@ export default function SalesEntry() {
     }, 0);
   };
 
-  // Exact barcode/IMEI lookup against real purchase/stock data. Used by
-  // both the omnibox and the grid's IMEI cell — `silent` suppresses the
-  // error toast + manual-entry fallback for the omnibox, which instead
-  // falls through to a product-name search when this returns false.
   const lookupByCode = async (code, { silent = false } = {}) => {
     const trimmed = code.trim();
     if (!trimmed) return false;
@@ -467,6 +468,7 @@ export default function SalesEntry() {
     if (editingIndex !== null) {
       setItems(prev => prev.map((it, i) => (i === editingIndex ? draftItem : it)));
       setEditingIndex(null);
+      setSelectedItemIndex(null);
       showToast('success', 'Item updated');
     } else {
       setItems(prev => [...prev, draftItem]);
@@ -480,11 +482,10 @@ export default function SalesEntry() {
   };
 
   const editItem = (idx) => {
+    setSelectedItemIndex(idx);
     setDraftItem(items[idx]);
     setEditingIndex(idx);
     if (items[idx].productId) fetchStockInfo(items[idx].productId);
-    // This row was already saved once — if it has a tracking number, it
-    // was already validated, so don't force a re-scan just to edit qty/price.
     setImeiConfirmed(items[idx].trackingType !== 'NONE' && !!items[idx].trackingNumber);
     itemNameRef.current?.focus();
   };
@@ -500,14 +501,27 @@ export default function SalesEntry() {
   const removeItem = (idx) => {
     setItems(prev => prev.filter((_, i) => i !== idx));
     if (editingIndex === idx) cancelEdit();
+    setSelectedItemIndex(prev => {
+      if (prev === null) return null;
+      if (prev === idx) return null;
+      return prev > idx ? prev - 1 : prev;
+    });
+  };
+
+  const handleToolbarEdit = () => {
+    if (selectedItemIndex === null || !items[selectedItemIndex]) return showToast('error', 'Select an item first');
+    editItem(selectedItemIndex);
+  };
+
+  const handleToolbarDelete = () => {
+    if (selectedItemIndex === null || !items[selectedItemIndex]) return showToast('error', 'Select an item first');
+    const item = items[selectedItemIndex];
+    removeItem(selectedItemIndex);
+    showToast('info', `Removed "${item.itemName}"`);
   };
 
   const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // ── Derived totals — mirrors sale.service.js math exactly ──────
-  // Live totals include the current draft row as soon as a valid product
-  // has been resolved. This keeps the row editable until + / Enter commits it.
-  // When editing an existing row, replace that row instead of double-counting it.
   const totalsItems = (() => {
     const draftIsValid = !!draftItem.itemName?.trim() && Number(draftItem.price) > 0;
 
@@ -529,8 +543,6 @@ export default function SalesEntry() {
   const roundOff = Number((grandTotal - netBeforeRound).toFixed(2));
   const totalQty = totalsItems.reduce((s, it) => s + (Number(it.qty) || 0), 0);
 
-  // Save payload totals are intentionally based ONLY on committed rows.
-  // The live draft is for screen preview and must not be persisted until + / Enter.
   const committedSubTotal = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
   const committedDiscount = items.reduce((s, it) => s + (Number(it.discountAmount) || 0), 0);
   const committedTaxable = committedSubTotal - committedDiscount;
@@ -542,7 +554,6 @@ export default function SalesEntry() {
   const committedRoundOff = Number((committedGrandTotal - committedNetBeforeRound).toFixed(2));
   const committedQty = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
 
-  // Live margin preview for whatever's in the entry row right now.
   const marginAmount = stockInfo ? (Number(draftItem.price) || 0) - (stockInfo.lastPurchaseRate || 0) : null;
   const marginPercent = stockInfo && stockInfo.lastPurchaseRate > 0
     ? ((marginAmount / stockInfo.lastPurchaseRate) * 100).toFixed(1)
@@ -630,6 +641,7 @@ export default function SalesEntry() {
     setItems([]);
     setDraftItem(newItem());
     setEditingIndex(null);
+    setSelectedItemIndex(null);
     setStockInfo(null);
     setImeiConfirmed(false);
     setFinalRateInput('');
@@ -642,10 +654,20 @@ export default function SalesEntry() {
     if (id) {
       (async () => {
         setLoading(true);
+
         try {
           const res = await saleAPI.getById(Number(id));
-          if (res.data) handleSelect(res.data);
-        } catch (e) { showToast('error', e.message); }
+
+          const sale = res?.data ?? res;
+           if (!sale || !sale.id) {
+          throw new Error(`Sale with ID ${id} was not found`);
+        }
+          handleSelect(sale);
+        }
+
+        //   if (res.data) handleSelect(res.data);
+        // } 
+        catch (e) { showToast('error', e.message || 'Unable to load sale'); }
         finally { setLoading(false); }
       })();
     }
@@ -743,11 +765,6 @@ export default function SalesEntry() {
     navigate(`/sales/entry/${openId.trim()}`);
   };
 
-  // Global keyboard navigation:
-  // Enter behaves like Tab and moves to the next editable input/select.
-  // Existing fields with a custom Enter action (barcode/IMEI lookup and
-  // Open Sale by ID) are marked with data-enter-action="custom" so their
-  // current behavior is preserved.
   useEffect(() => {
     const container = pageRef.current;
     if (!container) return;
@@ -757,11 +774,9 @@ export default function SalesEntry() {
 
       const target = e.target;
 
-      // Keep modifier shortcuts and explicit custom Enter actions untouched.
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       if (target?.dataset?.enterAction === 'custom') return;
 
-      // Buttons and textareas keep their normal Enter behavior.
       if (
         target.tagName === 'BUTTON' ||
         target.closest('button') ||
@@ -776,7 +791,6 @@ export default function SalesEntry() {
 
       if (!isSupportedField) return;
 
-      // Don't hijack checkbox/radio/file/button-like inputs.
       if (
         target.tagName === 'INPUT' &&
         ['checkbox', 'radio', 'file', 'hidden', 'button', 'submit', 'reset'].includes(
@@ -806,7 +820,6 @@ export default function SalesEntry() {
         e.preventDefault();
         nextField.focus();
 
-        // Select existing value for normal text/number inputs.
         if (
           nextField.tagName === 'INPUT' &&
           typeof nextField.select === 'function'
@@ -823,8 +836,6 @@ export default function SalesEntry() {
     };
   }, []);
 
-  // ── Keyboard shortcuts: F2 Save, F3 New, F4 Scan, F5 Party Search,
-  // F8 Delete Item, F9 Print, F12 Configure ──────────────────────
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'F2') {
@@ -916,13 +927,7 @@ export default function SalesEntry() {
                 </div>
 
 
-                {/* <div className="se-hfield">
-                  <label className="se-hlabel">TAX</label>
-                  <select className="ms-select" name="taxJurisdiction" value={form.taxJurisdiction} onChange={handleChange}>
-                    <option value="INTRA">Intra</option>
-                    <option value="INTER">Inter</option>
-                  </select>
-                </div> */}
+
                 <div className="se-hfield">
                   <label className="se-hlabel">SALES PERSON</label>
                   <select className="ms-select" name="salesPersonId" value={form.salesPersonId} onChange={handleChange}>
@@ -932,6 +937,7 @@ export default function SalesEntry() {
                 </div>
                 <div className="se-hfield se-customer-name">
                   <label className="se-hlabel">CUSTOMER *</label>
+
                   <input className="ms-input" name="customerName" value={form.customerName}
                     ref={customerNameRef}
                     onChange={handleChange} placeholder="Walk-in Customer" list="cust-dl" />
@@ -981,19 +987,26 @@ export default function SalesEntry() {
               </div>
 
               <div className="se-scan-bar-wrap">
-                <div className="se-scan-bar">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-                  <input
-                    ref={scanRef}
-                    className="se-scan-input"
-                    value={scanValue}
-                    onChange={e => setScanValue(e.target.value)}
-                    data-enter-action="custom"
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') { e.preventDefault(); handleScanSubmit(); }
-                      if (e.key === 'Escape') { setScanValue(''); setScanSuggestions([]); }
-                    }}
-                    placeholder="Scan Barcode / IMEI or Search Item Name (F4)" />
+                <div className="se-scan-toolbar">
+                  <div className="se-scan-bar">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                    <input
+                      ref={scanRef}
+                      className="se-scan-input"
+                      value={scanValue}
+                      onChange={e => setScanValue(e.target.value)}
+                      data-enter-action="custom"
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') { e.preventDefault(); handleScanSubmit(); }
+                        if (e.key === 'Escape') { setScanValue(''); setScanSuggestions([]); }
+                      }}
+                      placeholder="Scan Barcode / IMEI or Search Item Name (F4)" />
+                  </div>
+                  <div className="se-item-toolbar">
+                    <button type="button" className="se-toolbar-btn se-toolbar-edit" onClick={handleToolbarEdit} disabled={selectedItemIndex === null}>✏ EDIT</button>
+                    <button type="button" className="se-toolbar-btn se-toolbar-delete" onClick={handleToolbarDelete} disabled={selectedItemIndex === null}>🗑 DELETE</button>
+                    <button type="button" className="se-toolbar-btn se-toolbar-add" onClick={handleAddItem}>+ ADD</button>
+                  </div>
                 </div>
                 {scanSuggestions.length > 0 && (
                   <div className="se-scan-suggestions">
@@ -1012,14 +1025,14 @@ export default function SalesEntry() {
                 <table className="ms-table se-grid">
                   <thead>
                     <tr>
-                      {['Sr.', 'Barcode', 'Product Name', 'Model', 'Qty', 'Purchase Rate (₹)', 'Selling Rate (₹)', 'Final Rate (₹)', 'Disc %', 'GST %', 'IMEI / Serial', 'Action'].map(h => (
+                      {['Sr.', 'Barcode', 'Product.N', 'Model', 'Qty', 'Purchase RATE (₹)', 'Selling RATE (₹)', 'Final Rate (₹)', 'Disc %', 'GST %', 'IMEI / Serial'].map(h => (
                         <th key={h} className="ms-th">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {items.map((item, idx) => (
-                      <tr key={idx} className="ms-tr se-grid-row-saved">
+                      <tr key={idx} className={`ms-tr se-grid-row-saved ${selectedItemIndex === idx ? 'se-grid-row-selected' : ''}`} onClick={() => setSelectedItemIndex(idx)}>
                         <td className="ms-td">{idx + 1}</td>
                         <td className="ms-td">{item.barcode || '—'}</td>
                         <td className="ms-td">
@@ -1051,16 +1064,6 @@ export default function SalesEntry() {
                         </td>
                         <td className="ms-td">
                           {item.trackingType !== 'NONE' && item.trackingNumber ? item.trackingNumber : '—'}
-                        </td>
-                        <td className="ms-td se-center">
-                          <div className="se-row-actions">
-                            <button title="Edit" onClick={() => editItem(idx)} className="se-icon-btn se-icon-edit">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-                            </button>
-                            <button title="Delete" onClick={() => removeItem(idx)} className="se-icon-btn se-icon-delete">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>
-                            </button>
-                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1094,9 +1097,7 @@ export default function SalesEntry() {
                           onChange={e => handleDraftChange('qty', e.target.value)} />
                       </td>
 
-                      {/* Purchase Rate — reference only, auto-filled from the
-                          backend's last purchase record. Read-only and never
-                          used as the editable selling price. */}
+
                       <td className="ms-td se-cell-readonly se-purchase-rate-readonly">
                         {draftItem.purchasePrice ? fmt(draftItem.purchasePrice) : '—'}
                         {draftItem.purchasePriceInclTax > 0 && (
@@ -1104,8 +1105,6 @@ export default function SalesEntry() {
                         )}
                       </td>
 
-                      {/* Selling Rate — derived/read-only. It is calculated from Final Rate
-                          and is what Amount, CGST and SGST are based on. */}
                       <td className="ms-td">
                         <input className="ms-input m-0 se-cell-input se-cell-right se-cell-readonly-input"
                           type="number"
@@ -1115,9 +1114,7 @@ export default function SalesEntry() {
                           title="Selling Rate is calculated automatically from Final Rate" />
                       </td>
 
-                      {/* Amount / Final Rate — type the total you want to
-                          charge and Selling Rate + CGST + SGST all
-                          back-solve to match it exactly. */}
+
                       <td className="ms-td">
                         <input
                           className="ms-input m-0 se-cell-input se-cell-right se-final-rate-input"
@@ -1188,12 +1185,12 @@ export default function SalesEntry() {
                       </td>
                       <td className="ms-td">
                         <div className="se-scan-wrap">
-                          <select className="ms-select m-0" value={draftItem.trackingType}
+                          {/* <select className="ms-select m-0" value={draftItem.trackingType}
                             onChange={e => handleDraftChange('trackingType', e.target.value)}>
                             <option value="NONE">NONE</option>
                             <option value="IMEI">IMEI</option>
                             <option value="SERIAL">SERIAL</option>
-                          </select>
+                          </select> */}
                           <input className="ms-input m-0 se-cell-input"
                             ref={imeiRef}
                             data-enter-action="custom"
@@ -1202,9 +1199,6 @@ export default function SalesEntry() {
                               const val = e.target.value;
                               setImeiConfirmed(false);
                               if (val && draftItem.trackingType === 'NONE') {
-                                // Typing here implies this item needs serial
-                                // tracking after all — auto-switch off NONE
-                                // instead of silently ignoring the keystroke.
                                 setDraftItem(prev => computeItem({ ...prev, trackingType: 'IMEI' }, 'trackingNumber', val));
                               } else {
                                 handleDraftChange('trackingNumber', val);
@@ -1218,13 +1212,8 @@ export default function SalesEntry() {
                               if (draftItem.trackingType === 'NONE' || !val) return;
 
                               if (imeiConfirmed) {
-                                // The first Enter validates the IMEI/Serial. Once
-                                // validated, keep the row editable so Final Rate
-                                // can be changed before the + / second Enter commit.
                                 handleAddItem();
                               } else {
-                                // First Enter validates the exact unit. Do NOT
-                                // commit here — totals update from draftItem.
                                 const ok = await lookupByCode(val);
                                 if (ok) {
                                   setImeiConfirmed(true);
@@ -1236,7 +1225,8 @@ export default function SalesEntry() {
                                 }
                               }
                             }}
-                            placeholder={draftItem.trackingType === 'NONE' ? 'Scan to auto-detect…' : 'Scan or enter…'}
+                            placeholder={draftItem.trackingType === 'NONE' ? 'No tracking required' : 'Scan or enter IMEI / Serial…'}
+                            disabled={draftItem.trackingType === 'NONE'}
                             list="imei-dl" />
                           <datalist id="imei-dl">
                             {(stockInfo?.availableImeis || []).map(i => (
@@ -1245,23 +1235,12 @@ export default function SalesEntry() {
                           </datalist>
                         </div>
                       </td>
-                      <td className="ms-td se-center">
-                        <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
-                          <button className="se-add-row-btn" onClick={handleAddItem} title="Add item (Enter)">
-                            {editingIndex !== null ? '✓' : '+'}
-                          </button>
-                          <button className="se-cancel-row-btn" onClick={cancelEdit}
-                            title="Clear this row — discard without adding to the list">
-                            ✕
-                          </button>
-                        </div>
-                      </td>
                     </tr>
 
                     {/* ── Live stock / margin / IMEI strip ── */}
                     {stockInfo && (
                       <tr className="se-stock-strip">
-                        <td colSpan={12}>
+                        <td colSpan={11}>
                           <span className="se-stock-chip">
                             📦 In Stock: <strong>{stockInfo.availableQty}</strong>
                           </span>
@@ -1329,7 +1308,14 @@ export default function SalesEntry() {
                       <option value="Cash">Cash</option>
                       <option value="UPI">UPI</option>
                       <option value="Cheque">Cheque</option>
+                      <option value="Cheque">Credit</option>
                       <option value="Finance">Finance</option>
+                      <option value="Cash">Credit Card</option>
+                      <option value="UPI">Finance & Cash</option>
+                      <option value="Cheque">Finance & Card</option>
+                      <option value="Finance">Cash & Card</option>
+                      <option value="Finance">Cash & Cheque</option>
+                      <option value="Finance">Credit Note</option>
                     </select>
                   </div>
 
@@ -1404,6 +1390,17 @@ export default function SalesEntry() {
                         <label className="se-hlabel">EMI TYPE</label>
                         <input className="ms-input" name="emiType" value={form.emiType} onChange={handleChange} />
                       </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">DOC NO</label>
+                        <input
+                          className="ms-input"
+                          name="docNo"
+                          value={form.docNo}
+                          onChange={handleChange}
+                          placeholder="Document No."
+                        />
+                      </div>
+
                     </>
                   )}
 
@@ -1414,57 +1411,6 @@ export default function SalesEntry() {
                 </div>
               </div>
             </div>
-
-            {/* ── Other Details (collapsible) ───────── */}
-            {/* <div className="ms-form-card mt-16">
-              <button className="se-collapse-toggle" onClick={() => setOtherOpen(o => !o)}>
-                <span className="pm-section-label" style={{ margin: 0 }}>OTHER DETAILS (OPTIONAL)</span>
-                <span>{otherOpen ? '▲' : '▼'}</span>
-              </button>
-              {otherOpen && (
-                <div style={{ marginTop: 14 }}>
-                  <div className="ms-row">
-                    <div className="ms-field">
-                      <label className="ms-label">ORDER NO</label>
-                      <input className="ms-input" name="orderNo" value={form.orderNo} onChange={handleChange} />
-                    </div>
-                    <div className="ms-field">
-                      <label className="ms-label">DUE DATE</label>
-                      <input className="ms-input" name="dueDate" type="date" value={form.dueDate} onChange={handleChange} />
-                    </div>
-                    <div className="ms-field">
-                      <label className="ms-label">TRANSPORT</label>
-                      <input className="ms-input" name="transport" value={form.transport} onChange={handleChange} />
-                    </div>
-                  </div>
-                  <div className="ms-row">
-                    <div className="ms-field">
-                      <label className="ms-label">VEHICLE NO</label>
-                      <input className="ms-input" name="vehicleNo" value={form.vehicleNo} onChange={handleChange} placeholder="e.g. MH12AB1234" />
-                    </div>
-                    <div className="ms-field">
-                      <label className="ms-label">LR / AWB NO</label>
-                      <input className="ms-input" name="lrAwbNo" value={form.lrAwbNo} onChange={handleChange} />
-                    </div>
-                    <div className="ms-field">
-                      <label className="ms-label">E-WAY BILL NO</label>
-                      <input className="ms-input" name="ewayBillNo" value={form.ewayBillNo} onChange={handleChange} />
-                    </div>
-                  </div>
-                  <div className="ms-row">
-                    <div className="ms-field flex-2">
-                      <label className="ms-label">DELIVERY ADDRESS</label>
-                      <textarea className="ms-input" name="deliveryAddress" value={form.deliveryAddress} onChange={handleChange} rows={2} />
-                    </div>
-                    <div className="ms-field flex-2">
-                      <label className="ms-label">NOTES</label>
-                      <textarea className="ms-input" name="notes" value={form.notes} onChange={handleChange} rows={2} maxLength={200} />
-                      <div className="se-char-count">{form.notes.length}/200</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div> */}
 
             {/* ── Bottom action bar (secondary actions) ── */}
             <div className="ms-action-bar">
@@ -1510,13 +1456,29 @@ export default function SalesEntry() {
             <button className="ms-btn ms-btn-save se-primary-btn" onClick={handleSave} disabled={loading || !selected}>
               SAVE (F2)
             </button>
-            <button className="ms-btn se-primary-btn se-print-btn" onClick={() => window.print()}>
+            <button className="ms-btn se-primary-btn se-print-btn" onClick={() => {
+              if (!items.length) {
+                showToast('error', 'Add at least one item before printing');
+                return;
+              }
+              setShowTaxInvoice(true);
+              setTimeout(() => window.print(), 100);
+            }}>
               PRINT (F9)
             </button>
           </div>
+          
         </div>
 
       </div>
+      {showTaxInvoice && (
+  <TaxInvoicePrint
+    form={form}
+    items={items}
+    invoiceNo={selected?.invoiceNo || 'AUTO'}
+    company={company}
+  />
+)}
     </Saleslayout>
   );
 }

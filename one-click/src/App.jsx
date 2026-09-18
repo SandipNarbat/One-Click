@@ -1,8 +1,9 @@
-// src/App.jsx
+ // src/App.jsx
 import { useState, useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import './App.css';
 import logo from './assets/logo.svg';
+import { useNavigate } from 'react-router-dom';
 
 import MainMenu from './pages/MainMenu';
 import Masters from './pages/Masters';
@@ -25,6 +26,10 @@ import ProductSearch from './pages/ProductSearch';
 import SalesEntry from './pages/SalesEntry';
 import AllSales from './pages/AllSales';
 import BuyBack from './pages/BuyBack';
+import SalesReturn from './pages/SalesReturn';
+import CompanySettings from './pages/CompanySettings';
+import FinanceStatus from './pages/FinanceStatus';
+
 
 
 
@@ -42,6 +47,7 @@ function App() {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
   };
 
+  const navigate = useNavigate();
   return (
     <div className="app-shell">
       {/* Top Navigation Bar */}
@@ -84,7 +90,7 @@ function App() {
               <circle cx="12" cy="7" r="4"/>
             </svg>
           </button>
-          <button className="app-nav-btn" title="Settings">
+          <button  onClick={() => navigate('/settings/company')} className="app-nav-btn" title="Settings">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="3"/>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -125,6 +131,13 @@ function App() {
           <Route path="/supplier-payment" element={<SupplierPayment />} />
           <Route path="/sales"            element={<SalesEntry />} />
           <Route path="/buyBack"            element={<BuyBack />} />
+          <Route path="/sales-return"       element={<SalesReturn />} />
+          <Route path="/finance-master"       element={<FinanceStatus  />} />
+
+
+
+
+
 
 
 
@@ -137,7 +150,10 @@ function App() {
 
           {/* SALES ENTRY */}
           <Route path="/sales/all" element={<AllSales />} />
-          <Route path="/sales/entry" element={<SalesEntry />} />
+          {/* <Route path="/sales/entry" element={<SalesEntry />} /> */}
+          <Route path="/sales/entry/:id?" element={<SalesEntry />} />
+
+          <Route path="/settings/company" element={<CompanySettings />} />
 
 
 

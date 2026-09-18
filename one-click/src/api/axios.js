@@ -239,4 +239,41 @@ export const buybackAPI = {
   cancel:     (id)        => api.post(`/buyback/${id}/cancel`),
 };
 
+// -- SALES RETURN API -------------------
+
+export const saleReturnAPI = {
+  search: (type, value) =>
+    api.get('/sale-returns/search', {
+      params: { type, value }
+    }),
+
+  getReturnableItems: (saleId) =>
+    api.get(`/sale-returns/sale/${saleId}/items`),
+
+  getCustomerItems: (customerId) =>
+    api.get(`/sale-returns/customer/${customerId}/items`),
+
+  create: (data) =>
+    api.post('/sale-returns', data),
+
+  getAll: () =>
+    api.get('/sale-returns'),
+
+  getCreditNote: (id) =>
+    api.get(`/sale-returns/${id}/credit-note`),
+
+  getById: (id) =>
+    api.get(`/sale-returns/${id}`),
+};
+
+// =---- COMPANY API -----//
+
+export const companyAPI = {
+  get: () => api.get('/company'),
+  update: (data) => api.put('/company', data),
+};
+
+
+
+
 export default api;

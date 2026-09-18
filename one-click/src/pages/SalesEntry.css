@@ -519,7 +519,10 @@
   color: #1f2937;
 }
 
-.se-scan-input::placeholder { color: #a78bfa; }
+.se-scan-input::placeholder { 
+  color: #a78bfa; 
+
+}
 
 .se-scan-suggestions {
   position: absolute;
@@ -944,6 +947,10 @@
 
 .se-grid-row-entry {
   background: #fffdf5;
+}
+.se-customer-name .ms-input::placeholder {
+  color: #94a3b8;
+  opacity: 1;
 }
 
 .se-grid-row-entry .ms-input,
@@ -1417,3 +1424,146 @@
 }
 
 
+
+/* Item toolbar beside Barcode / IMEI scanner */
+.se-scan-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.se-scan-toolbar .se-scan-bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.se-item-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.se-toolbar-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.se-toolbar-btn:hover:not(:disabled) { background: #f8fafc; }
+.se-toolbar-btn:disabled { opacity: .45; cursor: not-allowed; }
+.se-toolbar-edit { border-color: #c7d2fe; background: #eef2ff; color: #4338ca; }
+.se-toolbar-delete { border-color: #fecaca; background: #fef2f2; color: #dc2626; }
+.se-toolbar-add { border-color: #c4b5fd; background: #f5f3ff; color: #6d28d9; }
+
+.se-grid-row-saved { cursor: pointer; }
+.se-grid-row-selected td { background: #eef2ff !important; }
+.se-grid-row-selected:hover td { background: #e0e7ff !important; }
+
+@media (max-width: 800px) {
+  .se-scan-toolbar { flex-wrap: wrap; }
+  .se-scan-toolbar .se-scan-bar { flex: 1 1 100%; }
+  .se-item-toolbar { width: 100%; }
+  .se-toolbar-btn { flex: 1; }
+}
+
+
+/* ============================================================
+   FINAL — COMPACT SALES ITEM GRID
+   Fit all 11 columns inside the available main-panel width.
+   ============================================================ */
+
+.ms-table-wrap {
+  width: 100%;
+  overflow-x: hidden !important;
+}
+
+.se-grid {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+/* Tighter cells so the grid does not waste horizontal space */
+.se-grid .ms-th {
+  padding: 4px 5px !important;
+  font-size: 8px;
+}
+
+.se-grid .ms-td {
+  padding: 3px 4px !important;
+  font-size: 10px;
+}
+
+/* Balanced 11-column layout */
+.se-grid .ms-th:nth-child(1),
+.se-grid .ms-td:nth-child(1) { width: 4%; }
+
+.se-grid .ms-th:nth-child(2),
+.se-grid .ms-td:nth-child(2) { width: 10%; }
+
+.se-grid .ms-th:nth-child(3),
+.se-grid .ms-td:nth-child(3) { width: 14%; }
+
+.se-grid .ms-th:nth-child(4),
+.se-grid .ms-td:nth-child(4) { width:   8%; }
+
+.se-grid .ms-th:nth-child(5),
+.se-grid .ms-td:nth-child(5) { width: 7%; }
+
+.se-grid .ms-th:nth-child(6),
+.se-grid .ms-td:nth-child(6) { width: 12%; }
+
+.se-grid .ms-th:nth-child(7),
+.se-grid .ms-td:nth-child(7) { width: 11%; }
+
+.se-grid .ms-th:nth-child(8),
+.se-grid .ms-td:nth-child(8) { width: 11%; }
+
+.se-grid .ms-th:nth-child(9),
+.se-grid .ms-td:nth-child(9) { width: 6%; }
+
+.se-grid .ms-th:nth-child(10),
+.se-grid .ms-td:nth-child(10) { width: 5%; }
+
+.se-grid .ms-th:nth-child(11),
+.se-grid .ms-td:nth-child(11) { width: 12%; }
+
+/* Prevent controls from forcing the table wider */
+.se-grid .se-cell-input,
+.se-grid .ms-input,
+.se-grid .ms-select {
+  min-width: 0 !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.se-grid .se-scan-wrap {
+  min-width: 0 !important;
+  width: 100%;
+}
+
+.se-grid .se-scan-wrap .ms-select {
+  min-width: 0 !important;
+  width: 42px;
+  flex: 0 0 42px;
+}
+
+/* Keep long values inside their cells */
+.se-grid .ms-td:nth-child(2),
+.se-grid .ms-td:nth-child(3),
+.se-grid .ms-td:nth-child(4),
+.se-grid .ms-td:nth-child(11) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
