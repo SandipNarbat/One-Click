@@ -13,7 +13,7 @@ const EMPTY_FORM = {
   billType: 'GST',
   invoiceNo: '',
   invoiceDate: new Date().toISOString().split('T')[0],
-  receivedDate: '',
+  receivedDate: new Date().toISOString().split('T')[0],
   supplierId: '',
   otherCharges: '0',
   remarks: '',

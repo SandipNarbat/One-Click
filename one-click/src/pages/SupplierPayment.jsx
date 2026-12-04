@@ -1,7 +1,6 @@
 // src/pages/SupplierPayment.jsx
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supplierPaymentAPI, supplierAPI } from '../api/axios';
-import MasterLayout from '../components/MasterLayout';
 import '../styles/masterStyles.css';
 import './SupplierPayment.css';
 
@@ -21,7 +20,7 @@ export default function SupplierPayment() {
   // Datewise Select — filters which bills load into the grid (matches
   // the reference software's From/To Date + Outstanding Bills checkbox).
   const [billFromDate, setBillFromDate] = useState('');
-  const [billToDate, setBillToDate] = useState('');
+  const [billToDate, setBillToDate] = useState( new Date().toISOString().split('T')[0]);
   const [outstandingOnly, setOutstandingOnly] = useState(true);
 
   // Ledger print
@@ -79,6 +78,10 @@ useEffect(() => {
       fromDate: opts.fromDate ?? billFromDate ?? '',
       toDate: opts.toDate ?? billToDate ?? '',
     };
+      console.log("Supplier:", sid);
+  console.log("Options:", opts);
+  console.log("Range being sent:", range);
+
     setLoading(true);
     try {
       const [sum, inv] = await Promise.all([
@@ -122,9 +125,15 @@ useEffect(() => {
     const sid = e.target.value;
     setSupplierId(sid);
     resetPaymentForm();
-    setSummary(null); setInvoices([]);
-    setBillFromDate(''); setBillToDate(''); setOutstandingOnly(true); setLedgerData(null);
-    if (sid) loadSupplierData(sid, { outstandingOnly: true, fromDate: '', toDate: '' });
+    setSummary(null);
+    setInvoices([]);
+    const today = new Date().toISOString().split('T')[0];
+    setBillToDate(today);
+    setBillFromDate('');
+    // setBillToDate('');
+    setOutstandingOnly(true);
+    setLedgerData(null);
+    if (sid) loadSupplierData(sid, { outstandingOnly: true, fromDate: '', toDate: today }); 
   };
 
   // ── Derived metrics ──
@@ -205,7 +214,7 @@ useEffect(() => {
       .filter(([, v]) => Number(v) > 0)
       .map(([purchaseId, v]) => ({ purchaseId: Number(purchaseId), allocatedAmount: Number(v) }));
     if (items.length === 0) return showToast('error', 'Select at least one invoice to pay');
-    if (mode !== 'CASH' && (!bankName.trim() || !transNo.trim() || !refNo.trim() || !transDate)) {
+    if (mode !== 'CASH' && (!bankName.trim() || !transNo.trim() || !transDate)) {
       return showToast('error', 'Bank name, transaction no, reference no and transaction date are required for non-cash');
     }
 
@@ -218,7 +227,7 @@ useEffect(() => {
         mode,
         bankName: mode === 'CASH' ? null : bankName.trim(),
         transNo: mode === 'CASH' ? null : transNo.trim(),
-        refNo: mode === 'CASH' ? null : refNo.trim(),
+        refNo: null,
         transDate: mode === 'CASH' ? null : transDate,
         totalAmount: totalAllocated,
         items,
@@ -234,14 +243,31 @@ useEffect(() => {
   const isSelected = (id) => alloc[id] != null;
 
   return (
-    <MasterLayout>
+    <>
       {toast && <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>}
 
       <div className="ms-page">
         <div className="ms-page-header">
-          <div>
-            <h1 className="ms-page-title">Supplier Payment</h1>
-            <p className="ms-page-subtitle">Settle outstanding purchase invoices supplier-wise</p>
+          <div className="sp-title-wrap">
+            <button
+              type="button"
+              className="sp-back-btn"
+              onClick={() => window.history.back()}
+              aria-label="Go back"
+              title="Go back"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H5" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+              <span>Back</span>
+            </button>
+
+            <div>
+              <h1 className="ms-page-title">Supplier Payment</h1>
+              <p className="ms-page-subtitle">Settle outstanding purchase invoices supplier-wise</p>
+            </div>
+
           </div>
           <div className="ms-entry-date-box">
             <span className="ms-entry-label">ENTRY DATE</span>
@@ -272,10 +298,10 @@ useEffect(() => {
                 <button className={`sp-toggle-btn ${allocMode === 'MANUAL' ? 'sp-toggle-on' : ''}`} onClick={() => switchMode('MANUAL')}>Manual Select</button>
               </div>
             </div>
-            <div className="ms-field">
+            {/* <div className="ms-field">
               <label className="ms-label">Reference / Cheque No.</label>
               <input className="ms-input" value={refNo} onChange={(e) => setRefNo(e.target.value)} placeholder="Enter reference number" />
-            </div>
+            </div> */}
             <div className="ms-field sp-outstanding-box">
               <span className="sp-ob-label">Total Outstanding</span>
               <span className="sp-ob-value">₹{fmt(summary?.totalOutstanding)}</span>
@@ -339,6 +365,8 @@ useEffect(() => {
           </div>
         </div>
 
+        <div className="sp-main-content">
+          
         {/* ── Outstanding invoices ── */}
         <div className="ms-table-card mt-16">
           <div className="ms-table-header">
@@ -426,61 +454,63 @@ useEffect(() => {
           </div>
         </div>
 
-        {/* ── Payment details ── */}
-        <div className="ms-form-card mt-16">
-          <div className="sp-section-label">PAYMENT DETAILS</div>
-          <div className="ms-row">
-            <div className="ms-field">
-              <label className="ms-label">Payment Type *</label>
-              <select className="ms-select" value={mode} onChange={(e) => setMode(e.target.value)}>
-                {PAYMENT_TYPES.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </div>
-            {mode === 'CASH' ? (
+        {/* ── Payment details + actions ── */}
+        <div className="sp-payment-panel">
+          <div className="ms-form-card mt-16">
+            <div className="sp-section-label">PAYMENT DETAILS</div>
+            <div className="ms-row">
               <div className="ms-field">
-                <label className="ms-label">Account</label>
-                <input className="ms-input ms-input-disabled" value="Cash in Hand" readOnly />
+                <label className="ms-label">Payment Type *</label>
+                <select className="ms-select" value={mode} onChange={(e) => setMode(e.target.value)}>
+                  {PAYMENT_TYPES.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
               </div>
-            ) : (
-              <>
+              {mode === 'CASH' ? (
                 <div className="ms-field">
-                  <label className="ms-label">Bank Name *</label>
-                  <input className="ms-input" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Bank name" />
+                  <label className="ms-label">Account</label>
+                  <input className="ms-input ms-input-disabled" value="Cash in Hand" readOnly />
                 </div>
-                <div className="ms-field">
-                  <label className="ms-label">Transaction No. *</label>
-                  <input className="ms-input" value={transNo} onChange={(e) => setTransNo(e.target.value)} placeholder="Txn / UTR no." />
-                </div>
-                <div className="ms-field">
-                  <label className="ms-label">Transaction Date *</label>
-                  <input className="ms-input" type="date" value={transDate} onChange={(e) => setTransDate(e.target.value)} />
-                </div>
-              </>
-            )}
-            <div className="ms-field">
-              <label className="ms-label">Payment Amount</label>
-              <input className="ms-input ms-input-disabled sp-amount" value={fmt(totalAllocated)} readOnly />
-            </div>
-            <div className="ms-field flex-2">
-              <label className="ms-label">Narration</label>
-              <input className="ms-input" value={narration} onChange={(e) => setNarration(e.target.value)} placeholder="Enter narration (optional)" />
+              ) : (
+                <>
+                  <div className="ms-field">
+                    <label className="ms-label">Bank Name *</label>
+                    <input className="ms-input" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Bank name" />
+                  </div>
+                  <div className="ms-field">
+                    <label className="ms-label">Transaction No. *</label>
+                    <input className="ms-input" value={transNo} onChange={(e) => setTransNo(e.target.value)} placeholder="Txn / UTR no." />
+                  </div>
+                  <div className="ms-field">
+                    <label className="ms-label">Transaction Date *</label>
+                    <input className="ms-input" type="date" value={transDate} onChange={(e) => setTransDate(e.target.value)} />
+                  </div>
+                </>
+              )}
+              <div className="ms-field">
+                <label className="ms-label">Payment Amount</label>
+                <input className="ms-input ms-input-disabled sp-amount" value={fmt(totalAllocated)} readOnly />
+              </div>
+              <div className="ms-field flex-2">
+                <label className="ms-label">Narration</label>
+                <input className="ms-input" value={narration} onChange={(e) => setNarration(e.target.value)} placeholder="Enter narration (optional)" />
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* ── Actions ── */}
-        <div className="ms-action-bar">
-          <div className="ms-action-left">
-            <button className="ms-btn ms-btn-clear" onClick={handleClear} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-              CLEAR
-            </button>
-          </div>
-          <div className="ms-action-right">
-            <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              SAVE PAYMENT
-            </button>
+          {/* ── Actions ── */}
+          <div className="ms-action-bar">
+            <div className="ms-action-left">
+              <button className="ms-btn ms-btn-clear" onClick={handleClear} disabled={loading}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                CLEAR
+              </button>
+            </div>
+            <div className="ms-action-right">
+              <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                SAVE PAYMENT
+              </button>
+            </div>
           </div>
         </div>
 
@@ -519,6 +549,8 @@ useEffect(() => {
           </div>
           <div className="ms-table-footer">Showing {payments.length} recent payment{payments.length !== 1 ? 's' : ''}</div>
         </div> */}
+      </div>
+
       </div>
 
       {/* ── Print-only Ledger ─────────────────────────────
@@ -586,6 +618,6 @@ useEffect(() => {
           </table>
         </div>
       )}
-    </MasterLayout>
+    </>
   );
 }

@@ -85,14 +85,15 @@ async function getReturnableItems(purchaseId) {
     // and still have returnable qty
     const qtyItems = [];
     for (const item of allItems) {
+        // Units on this line that were never given an IMEI are returned by
+        // qty. A line with qty 3 but only 1 IMEI entered still has 2 such
+        // units — the old "imeiCount === 0" rule hid them forever.
         const imeiCount = await prisma.purchaseIMEI.count({
             where: { purchaseItemId: item.id }
         });
-        if (imeiCount === 0 && item.returnedQty < item.qty) {
-            qtyItems.push({
-                ...item,
-                returnableQty: item.qty - item.returnedQty
-            });
+        const untracked = item.qty - imeiCount - item.returnedQty;
+        if (untracked > 0) {
+            qtyItems.push({ ...item, returnableQty: untracked });
         }
     }
 
@@ -177,6 +178,14 @@ async function createReturnWithDN(tx, dnNumber, data) {
 
         if (!purchase) throw new Error('Purchase not found or supplier mismatch');
 
+        // Return date = the date the user picked, not the save time. The
+        // debit note and supplier ledger both use it, so a backdated return
+        // lands in the correct month (GST period).
+        const returnDate = data.returnDate ? new Date(data.returnDate) : new Date();
+        if (Number.isNaN(returnDate.getTime())) throw new Error('Invalid return date');
+        const invDay = new Date(purchase.invoiceDate); invDay.setHours(0, 0, 0, 0);
+        if (returnDate < invDay) throw new Error('Return date cannot be before the purchase invoice date');
+
         // Step 2: Process each item, calculate amounts
         let totalGrossAmount = 0;
         let totalDiscountAmount = 0;
@@ -252,7 +261,8 @@ async function createReturnWithDN(tx, dnNumber, data) {
                 // ── Accessory / Qty Product ───────────────────────────
 
                 const returnQty = Number(item.returnQty);
-                const returnableQty = lineItem.qty - lineItem.returnedQty;
+                const imeiCount = await tx.purchaseIMEI.count({ where: { purchaseItemId: lineItem.id } });
+                const returnableQty = lineItem.qty - imeiCount - lineItem.returnedQty;
 
                 if (!returnQty || returnQty <= 0)
                     throw new Error(`Invalid returnQty for item ${item.purchaseItemId}`);
@@ -293,6 +303,7 @@ async function createReturnWithDN(tx, dnNumber, data) {
                 purchaseId: Number(data.purchaseId),
                 supplierId: Number(data.supplierId),
                 returnType: data.returnType,
+                returnDate,
                 reason: data.reason,
                 notes: data.notes || null,
                 grossAmount: totalGrossAmount,
@@ -312,7 +323,7 @@ async function createReturnWithDN(tx, dnNumber, data) {
         await tx.supplierLedger.create({
             data: {
                 supplierId: Number(data.supplierId),
-                date: new Date(),
+                date: returnDate,
                 voucherNo: dnNumber,
                 voucherType: 'PURCHASE_RETURN',
                 referenceId: purchaseReturn.id,
@@ -433,7 +444,7 @@ async function getDebitNote(returnId) {
 
     return {
         dnNumber: data.dnNumber,
-        dnDate: data.createdAt,
+        dnDate: data.returnDate || data.createdAt,
         supplier: {
             name: data.supplier.supplierName,
             gstTin: data.supplier.gstTin,
@@ -475,7 +486,7 @@ async function getDebitNote(returnId) {
 }
 
 // ── Helper ────────────────────────────────────────────────────
-const round2 = (val) => Math.round(val * 100) / 100;
+const round2 = (val) => Math.round((Number(val) + Number.EPSILON) * 100) / 100;
 
 module.exports = {
     searchItem,

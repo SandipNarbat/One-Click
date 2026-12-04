@@ -9,8 +9,46 @@ import { useCompany } from '../components/CompanyContext';
 import '../styles/masterStyles.css';
 import './SalesEntry.css';
 
+// One value per mode — each <option> must have a UNIQUE value, or React
+// saves a different mode than the one the user picked.
+const PAYMENT_MODES = [
+  { value: 'Cash',    label: 'Cash' },
+  { value: 'UPI',     label: 'UPI' },
+  { value: 'Card',    label: 'Card' },
+  { value: 'Cheque',  label: 'Cheque' },
+  { value: 'Finance', label: 'Finance (+ down payment)' },
+  { value: 'Credit',  label: 'Credit (pay later)' },
+];
+
+// Mode-specific fields — cleared whenever the mode changes so a value typed
+// under one mode (e.g. Finance's cash collected) never leaks into another.
+const PAYMENT_DETAIL_FIELDS = {
+  cashTendered: '', changeAmount: '',
+  upiNumber: '', upiType: '', bankName: '',
+  chequeNo: '', chequeDate: '', chequeBankName: '',
+  cashCollected: '', financeAmt: '', financeName: '', emiType: '', docNo: '',
+  dueDate: '',
+};
+
+// Local date — toISOString() is UTC and gives yesterday's date before 5:30 AM IST
+const todayLocal = () => new Date().toLocaleDateString('en-CA');
+
+// Same rules as the backend: strip spaces/dashes/+91/leading 0 → 10 digits
+const normalizeMobile = (v) => {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d;
+};
+const isValidMobile = (m) => /^[6-9]\d{9}$/.test(m);
+// Same as the backend: "Mr. AMAN  Gupta" → "aman gupta"
+const normalizeName = (v) => String(v || '').toLowerCase()
+  .replace(/[^a-z0-9\s]/g, ' ')
+  .replace(/\b(mr|mrs|ms|miss|dr|shri|smt|kum)\b/g, ' ')
+  .replace(/\s+/g, ' ').trim();
+
 const EMPTY_FORM = {
-  invoiceDate: new Date().toISOString().split('T')[0],
+  invoiceDate: todayLocal(),
   saleType: 'Retail',
   paymentType: 'Cash',
   taxJurisdiction: 'INTRA', // INTRA = CGST+SGST, INTER = IGST — set once per invoice
@@ -171,23 +209,61 @@ export default function SalesEntry() {
 }, []);
 
 
+  // Fields a known customer brings onto the bill (empty bill fields only)
+  const customerFields = (c, cur) => ({
+    customerId: String(c.id),
+    customerName: c.customerName || cur.customerName,
+    customerEmail: cur.customerEmail || c.email || '',
+    customerGstNo: cur.customerGstNo || c.gstTin || '',
+    deliveryAddress: cur.deliveryAddress || c.address || '',
+  });
+
+  const pickCustomer = (c) => setForm(f => ({ ...f, ...customerFields(c, f) }));
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm(f => {
       const next = { ...f, [name]: value };
 
+      if (name === 'paymentType' && value !== f.paymentType) {
+        Object.assign(next, PAYMENT_DETAIL_FIELDS);
+      }
+
       // If the user selects/types an exact customer name from the datalist,
       // populate optional contact/GST information when the customer master
       // provides it. These fields remain editable.
       if (name === 'customerName') {
-        const match = customers.find(c =>
-          String(c.customerName || '').trim().toLowerCase() === value.trim().toLowerCase()
-        );
+        // Same name can belong to several customers — prefer the one whose
+        // mobile matches what's typed; link only when it's unambiguous.
+        const sameName = customers.filter(c => normalizeName(c.customerName) === normalizeName(value));
+        const typedMobile = normalizeMobile(f.customerMobile);
+        const match = sameName.find(c => isValidMobile(typedMobile) &&
+            (normalizeMobile(c.mobileNo) === typedMobile || normalizeMobile(c.contactNo) === typedMobile))
+          || (sameName.length === 1 && !isValidMobile(typedMobile) ? sameName[0] : null);
         if (match) {
           next.customerId = String(match.id || '');
-          next.customerMobile = match.mobile || match.phone || match.contact || '';
+          next.customerMobile = match.mobileNo || match.mobile || match.phone || match.contact || '';
           next.customerEmail = match.email || '';
           next.customerGstNo = match.gstTin || match.gstNo || match.gstin || match.gstNumber || '';
+        } else {
+          // Name edited away from a known customer — unlink it, otherwise the
+          // bill (and any credit balance) stays tied to the previous customer.
+          next.customerId = '';
+        }
+      }
+
+      // Typing a known mobile links the bill only when it's certain who it is:
+      // the typed name matches one of the customers on that number, or the
+      // name is still empty and only one customer has the number. Otherwise
+      // the chooser under the mobile field lets the cashier decide.
+      if (name === 'customerMobile') {
+        const m = normalizeMobile(value);
+        if (isValidMobile(m)) {
+          const onNumber = customers.filter(c => normalizeMobile(c.mobileNo) === m || normalizeMobile(c.contactNo) === m);
+          const typed = normalizeName(next.customerName);
+          const match = onNumber.find(c => typed && normalizeName(c.customerName) === typed)
+            || (!typed && onNumber.length === 1 ? onNumber[0] : null);
+          if (match) Object.assign(next, customerFields(match, next));
         }
       }
 
@@ -718,16 +794,69 @@ export default function SalesEntry() {
     })),
   });
 
+  // Mode-specific checks the backend would otherwise reject with a raw error.
+  const validatePayment = () => {
+    if (form.paymentType === 'Credit') {
+      const down = Number(form.cashCollected) || 0;
+      if (down < 0) return 'Down payment cannot be negative';
+      if (down > committedGrandTotal) return `Down payment ₹${fmt(down)} is more than the bill total ₹${fmt(committedGrandTotal)}`;
+    }
+    if (form.paymentType === 'Finance') {
+      const down = Number(form.cashCollected) || 0;
+      const fin = Number(form.financeAmt) || 0;
+      if (fin > 0 && Math.abs(down + fin - committedGrandTotal) > 1) {
+        return `Cash collected + finance amount (₹${fmt(down + fin)}) should equal the bill total ₹${fmt(committedGrandTotal)}`;
+      }
+    }
+    return null;
+  };
+
+  // Customers already saved on the typed mobile (a family can share one)
+  const typedMobile = normalizeMobile(form.customerMobile);
+  const numberMatches = isValidMobile(typedMobile)
+    ? customers.filter(c => normalizeMobile(c.mobileNo) === typedMobile || normalizeMobile(c.contactNo) === typedMobile)
+    : [];
+  const nameMatchesNumber = numberMatches.some(c => normalizeName(c.customerName) === normalizeName(form.customerName));
+
+  // Mobile is compulsory on every saved bill — it is how the customer is
+  // found again (or created) in the customer list. Drafts can skip it.
+  const validateCustomer = (status) => {
+    if (!form.customerName.trim() && !form.customerId) return 'Customer name is required';
+    if (status === 'HOLD') return null;
+    const m = normalizeMobile(form.customerMobile);
+    if (!m) return 'Customer mobile number is required';
+    if (!isValidMobile(m)) return 'Enter a valid 10-digit mobile number';
+    return null;
+  };
+
+  const confirmNewOnSharedNumber = () => {
+    if (form.customerId || numberMatches.length === 0 || nameMatchesNumber || !form.customerName.trim()) return true;
+    return window.confirm(
+      `Mobile ${typedMobile} is already saved for: ${numberMatches.map(c => c.customerName).join(', ')}.\n\n` +
+      `Save "${form.customerName.trim()}" as a NEW customer on the same number?\n\n` +
+      `Press Cancel to go back and pick the existing customer instead.`
+    );
+  };
+
   const handleCreate = async (status = 'SAVED') => {
-    if (!form.customerName.trim()) return showToast('error', 'Customer name is required');
+    const custErr = validateCustomer(status);
+    if (custErr) return showToast('error', custErr);
+    if (status !== 'HOLD' && !confirmNewOnSharedNumber()) return;
     if (items.length === 0) return showToast('error', 'Add at least one item to the list');
     if (items.some(it => !it.itemName.trim() || !it.price))
       return showToast('error', 'Fill Item Name and Price for every item');
+    const payErr = validatePayment();
+    if (payErr) return showToast('error', payErr);
 
     setLoading(true);
     try {
-      await saleAPI.create({ ...buildPayload(), status });
-      showToast('success', status === 'HOLD' ? 'Sale saved as draft' : 'Sale created successfully');
+      const res = await saleAPI.create({ ...buildPayload(), status });
+      const saved = res?.data ?? res;
+      if (status === 'HOLD') showToast('success', 'Sale saved as draft');
+      else if (saved?.newCustomer) {
+        showToast('success', `Sale created · new customer ${saved.newCustomer.customerId} (${saved.newCustomer.customerName}) saved`);
+        loadCustomers();
+      } else showToast('success', 'Sale created successfully');
       handleClear();
     } catch (e) { showToast('error', e.message); }
     finally { setLoading(false); }
@@ -735,9 +864,14 @@ export default function SalesEntry() {
 
   const handleSave = async () => {
     if (!selected) return showToast('error', 'Select a sale to update');
+    const custErr = validateCustomer(selected.status === 'HOLD' ? 'HOLD' : 'SAVED');
+    if (custErr) return showToast('error', custErr);
+    if (selected.status !== 'HOLD' && !confirmNewOnSharedNumber()) return;
     if (items.length === 0) return showToast('error', 'Add at least one item to the list');
     if (items.some(it => !it.itemName.trim() || !it.price))
       return showToast('error', 'Fill Item Name and Price for every item');
+    const payErr = validatePayment();
+    if (payErr) return showToast('error', payErr);
 
     setLoading(true);
     try {
@@ -942,14 +1076,30 @@ export default function SalesEntry() {
                     ref={customerNameRef}
                     onChange={handleChange} placeholder="Walk-in Customer" list="cust-dl" />
                   <datalist id="cust-dl">
-                    {customers.map(c => <option key={c.id} value={c.customerName} />)}
+                    {customers.map(c => <option key={c.id} value={c.customerName} label={`${c.customerId || ''} · ${c.mobileNo || 'no mobile'}`} />)}
                   </datalist>
                 </div>
 
                 <div className="se-hfield">
-                  <label className="se-hlabel">MOBILE</label>
+                  <label className="se-hlabel">MOBILE *</label>
                   <input className="ms-input" name="customerMobile" value={form.customerMobile}
-                    onChange={handleChange} placeholder="98765 43210" />
+                    onChange={handleChange} placeholder="98765 43210" inputMode="tel" maxLength={15} />
+                  {!form.customerId && numberMatches.length > 0 && (
+                    <div className="se-number-matches">
+                      <span>Saved on this number:</span>
+                      {numberMatches.map(c => (
+                        <button type="button" key={c.id} className="se-number-chip" onClick={() => pickCustomer(c)}>
+                          {c.customerName} <small>{c.customerId}</small>
+                        </button>
+                      ))}
+                      {form.customerName.trim() && !nameMatchesNumber && (
+                        <span className="se-number-new">or save "{form.customerName.trim()}" as new</span>
+                      )}
+                    </div>
+                  )}
+                  {!form.customerId && numberMatches.length === 0 && isValidMobile(typedMobile) && form.customerName.trim() && (
+                    <span className="se-hlabel" style={{ color: '#047857', textTransform: 'none', marginTop: 3 }}>New customer — will be saved with this bill</span>
+                  )}
                 </div>
                 <div className="se-hfield">
                   <label className="se-hlabel">EMAIL</label>
@@ -1305,17 +1455,7 @@ export default function SalesEntry() {
                   <div className="se-payment-field">
                     <label className="se-hlabel">PAYMENT MODE</label>
                     <select className="ms-select" name="paymentType" value={form.paymentType} onChange={handleChange}>
-                      <option value="Cash">Cash</option>
-                      <option value="UPI">UPI</option>
-                      <option value="Cheque">Cheque</option>
-                      <option value="Cheque">Credit</option>
-                      <option value="Finance">Finance</option>
-                      <option value="Cash">Credit Card</option>
-                      <option value="UPI">Finance & Cash</option>
-                      <option value="Cheque">Finance & Card</option>
-                      <option value="Finance">Cash & Card</option>
-                      <option value="Finance">Cash & Cheque</option>
-                      <option value="Finance">Credit Note</option>
+                      {PAYMENT_MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
                     </select>
                   </div>
 
@@ -1369,6 +1509,39 @@ export default function SalesEntry() {
                         <label className="se-hlabel">CHEQUE BANK</label>
                         <input className="ms-input" name="chequeBankName" value={form.chequeBankName} onChange={handleChange} />
                       </div>
+                    </>
+                  )}
+
+                  {form.paymentType === 'Card' && (
+                    <div className="se-payment-field">
+                      <label className="se-hlabel">BANK / CARD NAME</label>
+                      <input className="ms-input" name="bankName" value={form.bankName} onChange={handleChange} placeholder="e.g. HDFC Visa" />
+                    </div>
+                  )}
+
+                  {form.paymentType === 'Credit' && (
+                    <>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">DOWN PAYMENT</label>
+                        <input className="ms-input" name="cashCollected" type="number" min="0" value={form.cashCollected} onChange={handleChange} placeholder="0.00" />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">BALANCE DUE</label>
+                        <input className="ms-input ms-input-disabled" readOnly
+                          value={`₹${fmt(Math.max(0, committedGrandTotal - (Number(form.cashCollected) || 0)))}`} />
+                      </div>
+                      <div className="se-payment-field">
+                        <label className="se-hlabel">DUE DATE</label>
+                        <input className="ms-input" name="dueDate" type="date" value={form.dueDate} onChange={handleChange} />
+                      </div>
+                      {!form.customerId && !isValidMobile(normalizeMobile(form.customerMobile)) && (
+                        <div className="se-payment-field">
+                          <label className="se-hlabel" style={{ color: '#dc2626' }}>CUSTOMER REQUIRED</label>
+                          <span className="se-hlabel" style={{ color: '#dc2626', textTransform: 'none' }}>
+                            Enter the customer's name and 10-digit mobile
+                          </span>
+                        </div>
+                      )}
                     </>
                   )}
 

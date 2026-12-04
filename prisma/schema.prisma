@@ -48,8 +48,10 @@ model Customer {
   updatedAt    DateTime @updatedAt
 
   // Relations
-  sales       Sale[]
-  saleReturns SaleReturn[]
+  sales            Sale[]
+  saleReturns      SaleReturn[]
+  customerPayments CustomerPayment[]
+  ledgerEntries    CustomerLedger[]
 
   @@map("customers")
 }
@@ -170,7 +172,7 @@ model Sale {
   invoiceNo   String   @unique
   invoiceDate DateTime
   saleType    String   @default("Retail") // Retail | Wholesale
-  paymentType String   @default("Cash") // Cash | UPI | Cheque | Finance
+  paymentType String   @default("Cash") // Cash | UPI | Cheque | Finance | Credit
 
   customerId     Int?
   customer       Customer? @relation(fields: [customerId], references: [id])
@@ -204,29 +206,36 @@ model Sale {
   chequeDate     DateTime?
   chequeBankName String?
 
-  cashCollected Float? // part-cash portion when mode is Finance & Cash
-  financeAmt    Float?
-  financeName   String? // finance company, e.g. "Bajaj Finserv"
-  emiType       String?
-  docNo         String?
+  cashCollected      Float? // part-cash portion when mode is Finance & Cash
+  financeAmt         Float?
+  financeName        String? // finance company, e.g. "Bajaj Finserv"
+  emiType            String?
+  docNo              String?
+  financeReceivedAmt Float   @default(0) // NEW
 
-  totalItems     Int   @default(0)
-  totalQty       Float @default(0)
-  subTotal       Float @default(0)
-  discountAmount Float @default(0)
-  taxableAmount  Float @default(0)
-  cgstAmount     Float @default(0)
-  sgstAmount     Float @default(0)
-  igstAmount     Float @default(0)
-  roundOff       Float @default(0)
-  grandTotal     Float @default(0)
+  totalItems     Int    @default(0)
+  totalQty       Float  @default(0)
+  subTotal       Float  @default(0)
+  discountAmount Float  @default(0)
+  taxableAmount  Float  @default(0)
+  cgstAmount     Float  @default(0)
+  sgstAmount     Float  @default(0)
+  igstAmount     Float  @default(0)
+  roundOff       Float  @default(0)
+  grandTotal     Float  @default(0)
+  paidAmount     Float  @default(0)
+  balanceAmount  Float  @default(0)
+  paymentStatus  String @default("PAID") // PAID | PARTIAL | PENDING
 
-  status    String   @default("SAVED") // SAVED | HOLD
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  status       String                @default("SAVED") // SAVED | HOLD
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  paymentItems CustomerPaymentItem[]
 
-  saleItems   SaleItem[]
-  saleReturns SaleReturn[]
+  saleItems       SaleItem[]
+  saleReturns     SaleReturn[]
+  financeReceipts FinanceReceipt[]
+  followUps       PaymentFollowUp[]
 
   @@map("sales")
 }
@@ -267,8 +276,8 @@ model SaleItem {
   createdAt DateTime @default(now())
 
   imeis       SaleIMEI[]
-  returnedQty  Float @default(0)
-  returnItems SaleReturnItem[]  
+  returnedQty Float            @default(0)
+  returnItems SaleReturnItem[]
 
   @@map("sale_items")
 }
@@ -488,6 +497,7 @@ model PurchaseReturn {
   purchaseId     Int
   supplierId     Int
   returnType     String
+  returnDate     DateTime? // date the user picked; debit note + supplier ledger use this (null on old rows → createdAt)
   reason         String
   notes          String?
   grossAmount    Float                @default(0)
@@ -550,7 +560,8 @@ model SaleReturn {
   customerId Int?
   customer   Customer? @relation(fields: [customerId], references: [id])
 
-  returnType String  @default("CREDIT_NOTE") // CREDIT_NOTE | CASH_REFUND
+  returnType String    @default("CREDIT_NOTE") // CREDIT_NOTE | CASH_REFUND
+  returnDate DateTime? // date the user picked; credit note + ledger use this (null on old rows → createdAt)
   reason     String
   notes      String?
 
@@ -566,6 +577,7 @@ model SaleReturn {
   cgstAmount     Float @default(0)
   sgstAmount     Float @default(0)
   igstAmount     Float @default(0)
+  roundOff       Float @default(0) // ties the credit note to the rupee-rounded invoice
   netAmount      Float @default(0)
 
   status    String   @default("COMPLETED")
@@ -789,25 +801,144 @@ model BuyBack {
 }
 
 model Company {
+  id Int @id @default(autoincrement())
+
+  name    String
+  address String?
+  city    String?
+  state   String?
+  pincode String?
+  phone   String?
+  email   String?
+  gstin   String?
+  pan     String?
+
+  bankName  String?
+  accountNo String?
+  ifsc      String?
+  branch    String?
+
+  logo String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------
+// CUSTOMER PAYMENT + CUSTOMER LEDGER
+// ---------------------------------------------------------
+
+model CustomerPayment {
+  id           Int                    @id @default(autoincrement())
+  voucherNo    String                 @unique
+  paymentDate  DateTime
+  customerId   Int
+  customer     Customer               @relation(fields: [customerId], references: [id])
+  remarks      String?
+  totalAmount  Float
+  status       String                 @default("ACTIVE") // ACTIVE | CANCELLED
+  cancelledAt  DateTime?
+  cancelReason String?
+  items        CustomerPaymentItem[]
+  splits       CustomerPaymentSplit[]
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@index([customerId])
+  @@index([paymentDate])
+  @@map("customer_payments")
+}
+
+model CustomerPaymentItem {
+  id              Int             @id @default(autoincrement())
+  paymentId       Int
+  payment         CustomerPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  saleId          Int
+  sale            Sale            @relation(fields: [saleId], references: [id])
+  allocatedAmount Float
+
+  @@index([paymentId])
+  @@index([saleId])
+  @@map("customer_payment_items")
+}
+
+model CustomerPaymentSplit {
+  id              Int             @id @default(autoincrement())
+  paymentId       Int
+  payment         CustomerPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  mode            String // CASH | UPI | BANK | CHEQUE | CARD
+  amount          Float
+  bankName        String?
+  transactionNo   String?
+  referenceNo     String?
+  transactionDate DateTime?
+
+  @@index([paymentId])
+  @@map("customer_payment_splits")
+}
+
+model CustomerLedger {
   id          Int      @id @default(autoincrement())
-
-  name        String
-  address     String?
-  city        String?
-  state       String?
-  pincode     String?
-  phone       String?
-  email       String?
-  gstin       String?
-  pan         String?
-
-  bankName    String?
-  accountNo   String?
-  ifsc        String?
-  branch      String?
-
-  logo        String?
-
+  customerId  Int
+  customer    Customer @relation(fields: [customerId], references: [id])
+  date        DateTime
+  voucherNo   String
+  voucherType String // SALE | SALE_RECEIPT | PAYMENT | PAYMENT_REVERSAL | SALE_RETURN | SALE_REFUND
+  referenceId Int
+  debit       Float    @default(0)
+  credit      Float    @default(0)
+  particulars String?
+  remarks     String?
   createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([customerId, date])
+  @@index([referenceId, voucherType])
+  @@map("customer_ledger")
+}
+
+// ---------------------------------------------------------
+// FINANCE RECEIPT — money received from a finance company against a
+// Finance bill. One row per receipt; Sale.financeReceivedAmt is the
+// running total of these.
+// ---------------------------------------------------------
+model FinanceReceipt {
+  id          Int      @id @default(autoincrement())
+  saleId      Int
+  sale        Sale     @relation(fields: [saleId], references: [id])
+  receiptDate DateTime
+  amount      Float
+  mode        String // NEFT | RTGS | IMPS | UPI | CHEQUE | CASH
+  referenceNo String? // UTR / cheque no.
+  remarks     String?
+  createdAt   DateTime @default(now())
+
+  @@index([saleId])
+  @@index([receiptDate])
+  @@map("finance_receipts")
+}
+
+// ---------------------------------------------------------
+// PAYMENT FOLLOW-UP — log of reminders made from the Payment Reminder
+// screen. CUSTOMER rows point at the bill (saleId); FINANCE rows point at
+// a finance company by name (financeName).
+// ---------------------------------------------------------
+model PaymentFollowUp {
+  id               Int       @id @default(autoincrement())
+  kind             String // CUSTOMER | FINANCE
+  saleId           Int?
+  sale             Sale?     @relation(fields: [saleId], references: [id])
+  customerId       Int?
+  financeName      String?
+  followUpDate     DateTime  @default(now())
+  channel          String // WHATSAPP | CALL | VISIT | OTHER
+  note             String?
+  nextFollowUpDate DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([saleId])
+  @@index([customerId])
+  @@index([financeName])
+  @@index([nextFollowUpDate])
+  @@map("payment_follow_ups")
 }

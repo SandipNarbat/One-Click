@@ -9,9 +9,11 @@ import '../styles/masterStyles.css';
 import './SalesReturn.css';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+// Local date — toISOString() is UTC and gives yesterday's date before 5:30 AM IST
+const todayLocal = () => new Date().toLocaleDateString('en-CA');
 
 const EMPTY_FORM = {
-  returnDate: new Date().toISOString().split('T')[0],
+  returnDate: todayLocal(),
   salesPersonId: '',
   reason: '',
   referenceNo: '',
@@ -99,13 +101,16 @@ export default function SalesReturn() {
     try {
       const data = await saleReturnAPI.getReturnableItems(saleId);
       setLoadedSale(data.sale);
+      // A pay-later bill with money still due can only be returned against
+      // its balance — default to Credit Note so the cashier doesn't hit the
+      // backend's refusal.
+      if (data.sale.paymentType === 'Credit') setForm(f => ({ ...f, refundMode: 'Credit Note' }));
       const returnable = data.items.filter(it => it.returnableQty > 0);
       setOriginalItems(returnable);
       setItems(returnable.map(it => computeReturnLine({
         ...it,
         saleItemId: it.id,   // IMPORTANT
-        returnQty: form.returnMode === 'FULL' ? it.returnableQty : 0,
-        selectedImeiIds: it.returnableImeis?.map(i => i.id) || [],
+        ...initialSelection(it, form.returnMode),
       })));
       setInvoiceSearch(data.sale.invoiceNo);
       setInvoiceMatches([]);
@@ -113,13 +118,31 @@ export default function SalesReturn() {
     finally { setLoading(false); }
   };
 
+  // Full = every returnable unit; Partial = start at zero. For IMEI lines
+  // the quantity always equals the number of IMEIs ticked.
+  function initialSelection(it, mode) {
+    const imeiIds = it.returnableImeis?.map(i => i.id) || [];
+    if (imeiIds.length) {
+      const selected = mode === 'FULL' ? imeiIds : [];
+      return { selectedImeiIds: selected, returnQty: selected.length };
+    }
+    return { selectedImeiIds: [], returnQty: mode === 'FULL' ? it.returnableQty : 0 };
+  }
+
   // Switching Full/Partial re-fills every row's return qty at once.
   const handleReturnModeChange = (mode) => {
     setForm(f => ({ ...f, returnMode: mode }));
-    setItems(prev => prev.map(it => computeReturnLine({
-      ...it,
-      returnQty: mode === 'FULL' ? it.returnableQty : 0,
-    })));
+    setItems(prev => prev.map(it => computeReturnLine({ ...it, ...initialSelection(it, mode) })));
+  };
+
+  const toggleImei = (idx, imeiId) => {
+    setItems(prev => prev.map((it, i) => {
+      if (i !== idx) return it;
+      const sel = it.selectedImeiIds.includes(imeiId)
+        ? it.selectedImeiIds.filter(x => x !== imeiId)
+        : [...it.selectedImeiIds, imeiId];
+      return computeReturnLine({ ...it, selectedImeiIds: sel, returnQty: sel.length });
+    }));
   };
 
   const handleQtyChange = (idx, value) => {
@@ -133,7 +156,7 @@ export default function SalesReturn() {
   // Bottom entry row — re-adds a line that was removed, found by
   // name/barcode/IMEI among items still eligible on THIS invoice (can't
   // add anything that wasn't actually sold on it).
-  const availableToReAdd = originalItems.filter(oi => !items.some(it => it.saleItemId === oi.saleItemId));
+  const availableToReAdd = originalItems.filter(oi => !items.some(it => it.saleItemId === oi.id));
 
   const handleScanAdd = () => {
     const q = scanValue.trim().toLowerCase();
@@ -147,8 +170,7 @@ export default function SalesReturn() {
     setItems(prev => [...prev, computeReturnLine({
       ...match,
       saleItemId: match.id,   // IMPORTANT
-      returnQty: form.returnMode === 'FULL' ? match.returnableQty : 0,
-      selectedImeiIds: match.returnableImeis?.map(i => i.id) || [],
+      ...initialSelection(match, form.returnMode),
     })]);
     setScanValue('');
   };
@@ -163,15 +185,17 @@ export default function SalesReturn() {
   // ── Sidebar totals ──
   const totalItems = items.filter(it => Number(it.returnQty) > 0).length;
   const totalQtyReturn = items.reduce((s, it) => s + (Number(it.returnQty) || 0), 0);
-  const subTotal = items.reduce((s, it) => s + (Number(it.returnQty) || 0) * (Number(it.price) || 0), 0);
-  const totalDiscount = items.reduce((s, it) => s + (Number(it.discountAmount) || 0), 0);
-  const taxableAmount = subTotal - totalDiscount;
-  const totalCgst = items.reduce((s, it) => s + (Number(it.cgstAmount) || 0), 0);
-  const totalSgst = items.reduce((s, it) => s + (Number(it.sgstAmount) || 0), 0);
-  const totalIgst = items.reduce((s, it) => s + (Number(it.igstAmount) || 0), 0);
-  const netBeforeRound = taxableAmount + totalCgst + totalSgst + totalIgst;
+  const subTotal = round2(items.reduce((s, it) => s + round2((Number(it.returnQty) || 0) * (Number(it.price) || 0)), 0));
+  const totalDiscount = round2(items.reduce((s, it) => s + (Number(it.discountAmount) || 0), 0));
+  const taxableAmount = round2(subTotal - totalDiscount);
+  const totalCgst = round2(items.reduce((s, it) => s + (Number(it.cgstAmount) || 0), 0));
+  const totalSgst = round2(items.reduce((s, it) => s + (Number(it.sgstAmount) || 0), 0));
+  const totalIgst = round2(items.reduce((s, it) => s + (Number(it.igstAmount) || 0), 0));
+  const netBeforeRound = round2(items.reduce((s, it) => s + (Number(it.amount) || 0), 0));
+  // Preview only — the backend makes the final call (a return that clears
+  // the whole invoice is set to exactly the bill's remaining value).
   const grandTotal = Math.round(netBeforeRound);
-  const roundOff = Number((grandTotal - netBeforeRound).toFixed(2));
+  const roundOff = round2(grandTotal - netBeforeRound);
 
   const handleClear = () => {
     setForm(EMPTY_FORM);
@@ -183,9 +207,10 @@ export default function SalesReturn() {
     setScanValue('');
   };
 
-  const buildPayload = (returnType) => ({
+  const buildPayload = () => ({
     saleId: loadedSale.id,
-    returnType,
+    returnType: form.refundMode === 'Cash' ? 'CASH_REFUND' : 'CREDIT_NOTE',
+    returnDate: form.returnDate,
     reason: form.reason,
     notes: form.notes,
     priceProtection: 0,
@@ -198,22 +223,31 @@ export default function SalesReturn() {
       })),
   });
 
-  const submitReturn = async (returnType, successMsg) => {
+  const submitReturn = async () => {
     if (!loadedSale) return showToast('error', 'Find and load an invoice first');
     if (!form.reason) return showToast('error', 'Select a reason for return');
-    if (items.every(it => !Number(it.returnQty))) return showToast('error', 'Enter a return quantity for at least one item');
+    if (!form.returnDate) return showToast('error', 'Select a return date');
+    if (items.every(it => !Number(it.returnQty))) return showToast('error', 'Enter a return quantity (or tick an IMEI) for at least one item');
+    const isCreditBill = loadedSale.paymentType === 'Credit';
+    if (isCreditBill && form.refundMode === 'Cash') {
+      const ok = window.confirm('This is a pay-later (Credit) bill. Cash refund is only allowed if the bill was already fully paid. Continue?');
+      if (!ok) return;
+    }
 
     setLoading(true);
     try {
-      await saleReturnAPI.create(buildPayload(returnType));
-      showToast('success', successMsg);
+      const res = await saleReturnAPI.create(buildPayload());
+      const saved = res?.data ?? res;
+      const what = form.refundMode === 'Cash' ? 'refund' : 'credit note';
+      showToast('success', saved?.creditNoteNo
+        ? `${saved.creditNoteNo} saved — ${what} ₹${fmt(saved.netAmount)}`
+        : `Return saved as ${what}`);
       handleClear();
     } catch (e) { showToast('error', e.message); }
     finally { setLoading(false); }
   };
 
-  const handleSaveAndRefund = () => submitReturn('CASH_REFUND', 'Return saved and refund processed');
-  const handleSave = () => submitReturn('CREDIT_NOTE', 'Return saved as credit note');
+  const handleSave = () => submitReturn();
 
   // ── Keyboard shortcuts, matching the panel shown in the reference UI ──
   useEffect(() => {
@@ -401,7 +435,14 @@ export default function SalesReturn() {
                         <td className="ms-td">{item.hsnCode || '—'}</td>
                         <td className="ms-td">
                           {item.returnableImeis?.length
-                            ? item.returnableImeis.map(i => i.trackingNumber).join(', ')
+                            ? item.returnableImeis.map(im => (
+                                <label key={im.id} style={{ display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
+                                  <input type="checkbox"
+                                    checked={item.selectedImeiIds.includes(im.id)}
+                                    onChange={() => toggleImei(idx, im.id)} />
+                                  {im.trackingNumber}
+                                </label>
+                              ))
                             : '—'}
                         </td>
                         <td className="ms-td">
@@ -492,6 +533,11 @@ export default function SalesReturn() {
                   <option value="Credit Note">Credit Note</option>
                 </select>
               </div>
+              {loadedSale?.paymentType === 'Credit' && (
+                <div className="se-hlabel" style={{ textTransform: 'none', color: '#92400e' }}>
+                  Pay-later bill: a Credit Note reduces the customer's outstanding balance.
+                </div>
+              )}
               {form.refundMode === 'Cash' && (
                 <div className="ms-field">
                   <label className="ms-label">CASH REFUND</label>
@@ -504,11 +550,8 @@ export default function SalesReturn() {
               </div>
             </div>
 
-            <button className="ms-btn ms-btn-add se-primary-btn" onClick={handleSaveAndRefund} disabled={loading || !loadedSale}>
-              SAVE & REFUND (F2)
-            </button>
-            <button className="ms-btn ms-btn-save se-primary-btn" onClick={handleSave} disabled={loading || !loadedSale}>
-              SAVE AS CREDIT NOTE
+            <button className="ms-btn ms-btn-add se-primary-btn" onClick={handleSave} disabled={loading || !loadedSale}>
+              {form.refundMode === 'Cash' ? 'SAVE & REFUND (F2)' : 'SAVE AS CREDIT NOTE (F2)'}
             </button>
             <button className="ms-btn se-primary-btn se-print-btn" onClick={handleClear}>
               CANCEL

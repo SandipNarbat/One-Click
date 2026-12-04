@@ -23,8 +23,12 @@ app.use('/api/purchase-returns', require('./routes/purchaseReturn.route'));
 app.use('/api/vouchers',         require('./routes/voucher.route'));
 app.use('/api/pettycash',        require('./routes/pettycash.route'));
 app.use('/api/supplier-payment', require('./routes/supplierPayment.route'));
+app.use('/api/customer-payment', require('./routes/customerPayment.route'));
 app.use('/api/sales',            require('./routes/sale.route'));
 app.use('/api/buyback',          require('./routes/buyback.route'));
+app.use('/api/financestatus',    require('./routes/financeStatus.route'));
+app.use('/api/payment-reminder', require('./routes/paymentReminder.route'));
+
 
 app.use('/api/sale-returns',      require('./routes/saleReturn.route'));
 app.use('/api/company',           require('./routes/company.route'));

@@ -29,6 +29,8 @@ import BuyBack from './pages/BuyBack';
 import SalesReturn from './pages/SalesReturn';
 import CompanySettings from './pages/CompanySettings';
 import FinanceStatus from './pages/FinanceStatus';
+import CustomerPayment from './pages/CustomerPayment';
+import PaymentReminder from './pages/PaymentReminder';
 
 
 
@@ -132,7 +134,11 @@ function App() {
           <Route path="/sales"            element={<SalesEntry />} />
           <Route path="/buyBack"            element={<BuyBack />} />
           <Route path="/sales-return"       element={<SalesReturn />} />
-          <Route path="/finance-master"       element={<FinanceStatus  />} />
+          <Route path="/finance-master"       element={<FinanceStatus  />} /> 
+          <Route path="/customer-payment"       element={<CustomerPayment  />} />
+          <Route path="/payment-reminder"       element={<PaymentReminder/>} />
+
+
 
 
 
@@ -155,11 +161,9 @@ function App() {
 
           <Route path="/settings/company" element={<CompanySettings />} />
 
+          {/* <Route path=" /customer-payment" element={<CompanySettings />} /> */}
 
-
-
-
-          
+          {/* /customer-payment */}
 
 
 

@@ -70,7 +70,21 @@ async function getReturnableItems(saleId) {
     };
   });
 
-  return { sale: { id: sale.id, invoiceNo: sale.invoiceNo, invoiceDate: sale.invoiceDate, customer: sale.customer, customerName: sale.customerName, customerMobile: sale.customerMobile }, items };
+  return {
+    sale: {
+      id: sale.id,
+      invoiceNo: sale.invoiceNo,
+      invoiceDate: sale.invoiceDate,
+      customerId: sale.customerId,
+      customer: sale.customer,
+      customerName: sale.customerName,
+      customerMobile: sale.customerMobile,
+      paymentType: sale.paymentType,
+      grandTotal: sale.grandTotal,
+      paidAmount: sale.paidAmount,
+    },
+    items,
+  };
 }
 
 // ── A customer's sales history with returnable items ────────────
@@ -137,8 +151,11 @@ async function createReturnWithNo(tx, creditNoteNo, data) {
   const processedItems = [];
 
   for (const item of data.items) {
-    const saleItem = await tx.saleItem.findUnique({ where: { id: item.saleItemId } });
+    const saleItem = await tx.saleItem.findUnique({ where: { id: Number(item.saleItemId) } });
     if (!saleItem) throw new Error(`Sale item ${item.saleItemId} not found`);
+    if (saleItem.saleId !== Number(data.saleId)) {
+      throw new Error(`"${saleItem.itemName}" is not on this invoice`);
+    }
 
     const returnQty = Number(item.returnQty) || 0;
     if (returnQty <= 0) throw new Error(`Enter a return quantity for "${saleItem.itemName}"`);
@@ -157,7 +174,7 @@ async function createReturnWithNo(tx, creditNoteNo, data) {
         throw new Error(`"${saleItem.itemName}" — return qty (${returnQty}) must match the number of IMEIs selected (${item.saleImeiIds.length})`);
       }
       saleImeiRecords = await tx.saleIMEI.findMany({
-        where: { id: { in: item.saleImeiIds }, saleItemId: saleItem.id },
+        where: { id: { in: item.saleImeiIds.map(Number) }, saleItemId: saleItem.id },
         include: { returnRecords: true, purchaseImei: true },
       });
       if (saleImeiRecords.length !== item.saleImeiIds.length) {
@@ -196,30 +213,132 @@ async function createReturnWithNo(tx, creditNoteNo, data) {
     });
   }
 
-  const priceProtection = Number(data.priceProtection) || 0;
-  const finalNetAmount = round2(totalNetAmount - priceProtection);
-
-  const sale = await tx.sale.findUnique({ where: { id: data.saleId } });
+  const sale = await tx.sale.findUnique({
+    where: { id: Number(data.saleId) },
+    include: { saleItems: true, saleReturns: { select: { netAmount: true, status: true } } },
+  });
   if (!sale) throw new Error("Sale not found");
+  if (sale.status === "HOLD" || sale.status === "CANCELLED") {
+    throw new Error(`Invoice ${sale.invoiceNo} is ${sale.status} — only saved invoices can be returned`);
+  }
+
+  // ── Return date (user-chosen, not the save time) ──
+  const returnDate = data.returnDate ? new Date(data.returnDate) : new Date();
+  if (Number.isNaN(returnDate.getTime())) throw new Error("Invalid return date");
+  const invDay = new Date(sale.invoiceDate); invDay.setHours(0, 0, 0, 0);
+  if (returnDate < invDay) throw new Error("Return date cannot be before the invoice date");
+
+  // ── Rounding: credit note mirrors the invoice ─────────────────
+  // The invoice total is rounded to the rupee (sale.roundOff). Line sums
+  // alone give e.g. 11,999.99 against a 12,000 bill. So:
+  //   • a return that clears every remaining unit = exactly what's left
+  //     of the bill (grandTotal − earlier returns) — totals tie to the paisa
+  //   • a partial return = rounded to the rupee, capped at what's left
+  const lineTotal = round2(totalNetAmount);
+  const prevReturns = round2(
+    sale.saleReturns.filter((r) => r.status !== "CANCELLED").reduce((a, r) => a + Number(r.netAmount || 0), 0)
+  );
+  const remainingOnBill = round2(Number(sale.grandTotal) - prevReturns);
+
+  const thisQtyBySaleItem = new Map(processedItems.map((p) => [p.saleItem.id, p.returnQty]));
+  const closesInvoice = sale.saleItems.every((si) =>
+    round2((Number(si.returnedQty) || 0) + (thisQtyBySaleItem.get(si.id) || 0)) >= Number(si.qty)
+  );
+
+  let netBeforePP = Math.round(lineTotal);
+  if (closesInvoice && Math.abs(remainingOnBill - lineTotal) <= 1) netBeforePP = remainingOnBill;
+  if (netBeforePP > remainingOnBill) netBeforePP = remainingOnBill;
+  const roundOff = round2(netBeforePP - lineTotal);
+
+  const priceProtection = round2(Number(data.priceProtection) || 0);
+  const finalNetAmount = round2(netBeforePP - priceProtection);
+  if (finalNetAmount <= 0) throw new Error("Return value after price protection must be more than zero");
+
+  // ── Refund rules for Credit (pay-later) sales ──
+  // While the bill still has a balance due, a return reduces what the
+  // customer owes; handing them cash would pay them for goods they
+  // never paid for. Cash refund is allowed only once the bill was
+  // already fully paid before this return.
+  const returnType = data.returnType === "CASH_REFUND" ? "CASH_REFUND" : "CREDIT_NOTE";
+  const isCreditSale = sale.paymentType === "Credit";
+  const paid = round2(Number(sale.paidAmount) || 0);
+  const balanceBefore = round2(Number(sale.grandTotal) - prevReturns - paid);
+  if (isCreditSale && returnType === "CASH_REFUND" && balanceBefore > 0.005) {
+    throw new Error(
+      `Invoice ${sale.invoiceNo} still has ₹${balanceBefore} due. Save this return as a Credit Note — it reduces the customer's outstanding instead of paying out cash.`
+    );
+  }
 
   // ── Return Header ──
   const saleReturn = await tx.saleReturn.create({
     data: {
       creditNoteNo,
-      saleId: data.saleId,
+      saleId: sale.id,
       customerId: sale.customerId || undefined,
-      returnType: data.returnType || "CREDIT_NOTE",
+      returnType,
+      returnDate,
       reason: data.reason || "",
       notes: data.notes || null,
       priceProtection,
-      grossAmount: totalGrossAmount,
-      discountAmount: totalDiscountAmount,
-      cgstAmount: totalCgstAmount,
-      sgstAmount: totalSgstAmount,
-      igstAmount: totalIgstAmount,
+      roundOff,
+      grossAmount: round2(totalGrossAmount),
+      discountAmount: round2(totalDiscountAmount),
+      cgstAmount: round2(totalCgstAmount),
+      sgstAmount: round2(totalSgstAmount),
+      igstAmount: round2(totalIgstAmount),
       netAmount: finalNetAmount,
     },
   });
+
+  // ── Customer Ledger ───────────────────────────────────────────
+  //   Cr customer  return value            SALE_RETURN   (always)
+  //   Dr customer  cash paid back          SALE_REFUND   (cash refund only)
+  // Credit sale + credit note → reduces the outstanding balance.
+  // Paid-up sale + credit note → leaves a credit (advance) in the ledger.
+  // Cash refund → nets to zero, but both movements stay visible.
+  if (sale.customerId) {
+    await tx.customerLedger.create({
+      data: {
+        customerId: sale.customerId,
+        date: returnDate,
+        voucherNo: creditNoteNo,
+        voucherType: "SALE_RETURN",
+        referenceId: saleReturn.id,
+        debit: 0,
+        credit: finalNetAmount,
+        particulars: `No. ${creditNoteNo} against ${sale.invoiceNo} Rs.${finalNetAmount}\nBy Sales Return`,
+        remarks: data.reason || null,
+      },
+    });
+    if (returnType === "CASH_REFUND") {
+      await tx.customerLedger.create({
+        data: {
+          customerId: sale.customerId,
+          date: returnDate,
+          voucherNo: creditNoteNo,
+          voucherType: "SALE_REFUND",
+          referenceId: saleReturn.id,
+          debit: finalNetAmount,
+          credit: 0,
+          particulars: `Refund against ${creditNoteNo} Rs.${finalNetAmount}\nTo Cash`,
+          remarks: null,
+        },
+      });
+    }
+  }
+
+  // Keep the stored balance/status in step with the live figure the
+  // Customer Payment page computes (grandTotal − returns − paid).
+  if (isCreditSale) {
+    const balanceAfter = Math.max(0, round2(Number(sale.grandTotal) - prevReturns - finalNetAmount - paid));
+    await tx.sale.update({
+      where: { id: sale.id },
+      data: {
+        balanceAmount: balanceAfter,
+        paymentStatus: balanceAfter <= 0.005 ? "PAID" : paid > 0 ? "PARTIAL" : "PENDING",
+      },
+    });
+  }
 
   // ── Return Items + stock reversal ──
   for (const item of processedItems) {
@@ -323,11 +442,11 @@ async function getCreditNote(id) {
 
   return {
     creditNoteNo: data.creditNoteNo,
-    date: data.createdAt,
+    date: data.returnDate || data.createdAt,
     invoiceNo: data.sale?.invoiceNo,
     invoiceDate: data.sale?.invoiceDate,
     customerName: data.customer?.customerName || data.sale?.customerName,
-    customerMobile: data.customer?.customerMobile || data.sale?.customerMobile,
+    customerMobile: data.customer?.mobileNo || data.sale?.customerMobile,
     returnType: data.returnType,
     reason: data.reason,
     items: data.returnItems.map((item) => ({
@@ -354,6 +473,7 @@ async function getCreditNote(id) {
       sgstAmount: data.sgstAmount,
       igstAmount: data.igstAmount,
       priceProtection: data.priceProtection,
+      roundOff: data.roundOff,
       netAmount: data.netAmount,
     },
   };

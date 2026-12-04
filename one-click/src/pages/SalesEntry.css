@@ -1567,3 +1567,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ── Customers already saved on the typed mobile ── */
+.se-number-matches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #92400e;
+}
+
+.se-number-chip {
+  padding: 2px 8px;
+  border: 1px solid #c4b5fd;
+  border-radius: 10px;
+  background: #f5f3ff;
+  color: #4c1d95;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.se-number-chip:hover { background: #ede9fe; }
+
+.se-number-chip small { color: #7c3aed; font-weight: 500; }
+
+.se-number-new { color: #047857; }

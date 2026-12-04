@@ -430,7 +430,7 @@ async function executePaymentCreation(tx, input) {
     throw makeError(`Invalid payment mode. Must be one of: ${validModes.join(', ')}`, 400, 'INVALID_PAYMENT_MODE');
   }
   if (mode !== 'CASH') {
-    if (!bankName || !transNo || !refNo || !transDate) {
+    if (!bankName || !transNo || !transDate) {
       throw makeError(
         'Bank name, transaction number, reference number, and transaction date are required for non-cash payments.',
         400,

@@ -239,6 +239,42 @@ export const buybackAPI = {
   cancel:     (id)        => api.post(`/buyback/${id}/cancel`),
 };
 
+//---- FinanceStatusAPI=-----------------
+export const financeStatusAPI = {
+  getFinanceNames:      ()       => api.get('/financestatus/finance-names'),
+  getFinanceStatus:     (params) => api.get('/financestatus', { params }),
+  // payload: { saleId, amount, receiptDate, mode, referenceNo, remarks }
+  recordFinanceReceipt: (payload) => api.post('/financestatus/receipt', payload),
+  getReceipts:          (saleId) => api.get(`/financestatus/receipts/${saleId}`),
+};
+
+//===CUSTOMERPAYMENT API -----//////
+
+export const customerPaymentAPI = {
+  searchCustomers:       (q)                  => api.get('/customer-payment/customers/search', { params: { q } }),
+  getOutstandingSummary: (customerId)         => api.get(`/customer-payment/outstanding/${customerId}`),
+  getPendingInvoices:    (customerId, filter) => api.get(`/customer-payment/pending/${customerId}`, { params: { filter } }),
+  autoAllocate:          (customerId, paymentAmount) =>
+    api.post('/customer-payment/auto-allocate', { customerId, paymentAmount }),
+  getLedger:             (customerId, params) => api.get(`/customer-payment/ledger/${customerId}`, { params }),
+  listPayments:          (params)             => api.get('/customer-payment', { params }),
+  getById:               (id)                 => api.get(`/customer-payment/${id}`),
+  create:                (payload)            => api.post('/customer-payment', payload),
+  cancel:                (id, cancelReason)   => api.delete(`/customer-payment/${id}`, { data: { cancelReason } }),
+  getPrintData:          (id)                 => api.get(`/customer-payment/${id}/print`),
+};
+
+//===PAYMENT REMINDER API -----//////
+
+export const paymentReminderAPI = {
+  getCustomerDues: (params)  => api.get('/payment-reminder/customers', { params }),
+  getFinanceDues:  ()        => api.get('/payment-reminder/finance'),
+  getFollowUps:    (params)  => api.get('/payment-reminder/follow-ups', { params }),
+  // payload: { kind: 'CUSTOMER'|'FINANCE', saleId | financeName, channel, note, nextFollowUpDate }
+  addFollowUp:     (payload) => api.post('/payment-reminder/follow-ups', payload),
+};
+
+
 // -- SALES RETURN API -------------------
 
 export const saleReturnAPI = {
