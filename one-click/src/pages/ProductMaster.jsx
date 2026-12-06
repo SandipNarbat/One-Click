@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { productAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import MasterLayout from '../components/MasterLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
 import '../styles/masterStyles.css';
 import './ProductMaster.css';
 import './PrintReport.css';
@@ -19,6 +20,8 @@ const EMPTY_FORM = {
 const DRAFT_KEY = 'product-master';
 
 export default function ProductMaster() {
+    const pageRef = useRef(null);
+    useEnterNavigation(pageRef);
   const [form,     setForm]     = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY_FORM, ...d } : EMPTY_FORM; });
   const [hasDraft]              = useState(() => !!readDraft(DRAFT_KEY));
   const [products, setProducts] = useState([]);
@@ -161,7 +164,7 @@ export default function ProductMaster() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div ref={pageRef} className="ms-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Product Master</h1>

@@ -1,4 +1,9 @@
 const prisma = require('../prisma/prisma');
+
+// ── DN Number Generator ───────────────────────────────────────
+// Generates inside the given transaction client so the read-then-write
+// is protected; combined with the retry loop in createReturn, this avoids
+// two concurrent returns being handed the same DN-XXXX number.
 async function generateDNNumber(tx) {
     const last = await tx.purchaseReturn.findFirst({
         orderBy: { id: 'desc' }
@@ -32,6 +37,10 @@ async function searchItem(type, value) {
     }
 
     if (type === 'barcode') {
+        // Find the most recent purchase item with this barcode that still
+        // has returnable qty (returnedQty < qty). Prisma cannot compare two
+        // columns inside a `where`, so we fetch matching rows newest-first
+        // and pick the first one with stock left to return in JS.
         const rows = await prisma.purchaseItem.findMany({
             where: { barcode: value },
             include: {
@@ -76,14 +85,15 @@ async function getReturnableItems(purchaseId) {
     // and still have returnable qty
     const qtyItems = [];
     for (const item of allItems) {
+        // Units on this line that were never given an IMEI are returned by
+        // qty. A line with qty 3 but only 1 IMEI entered still has 2 such
+        // units — the old "imeiCount === 0" rule hid them forever.
         const imeiCount = await prisma.purchaseIMEI.count({
             where: { purchaseItemId: item.id }
         });
-        if (imeiCount === 0 && item.returnedQty < item.qty) {
-            qtyItems.push({
-                ...item,
-                returnableQty: item.qty - item.returnedQty
-            });
+        const untracked = item.qty - imeiCount - item.returnedQty;
+        if (untracked > 0) {
+            qtyItems.push({ ...item, returnableQty: untracked });
         }
     }
 
@@ -118,6 +128,18 @@ async function getSupplierItems(supplierId) {
     return result;
 }
 
+// ── 4. CREATE RETURN ──────────────────────────────────────────
+// Follows same pattern as your createPurchase in purchase.service.js
+// Uses prisma.$transaction() — all-or-nothing
+//
+// Payload:
+// {
+//   purchaseId, supplierId, returnType, reason, notes,
+//   items: [
+//     { purchaseItemId: 1, imeiIds: [3,7] },   // phones
+//     { purchaseItemId: 5, returnQty: 3 }        // accessories
+//   ]
+// }
 
 async function createReturn(data) {
     if (!Array.isArray(data.items) || data.items.length === 0) {
@@ -155,6 +177,14 @@ async function createReturnWithDN(tx, dnNumber, data) {
         });
 
         if (!purchase) throw new Error('Purchase not found or supplier mismatch');
+
+        // Return date = the date the user picked, not the save time. The
+        // debit note and supplier ledger both use it, so a backdated return
+        // lands in the correct month (GST period).
+        const returnDate = data.returnDate ? new Date(data.returnDate) : new Date();
+        if (Number.isNaN(returnDate.getTime())) throw new Error('Invalid return date');
+        const invDay = new Date(purchase.invoiceDate); invDay.setHours(0, 0, 0, 0);
+        if (returnDate < invDay) throw new Error('Return date cannot be before the purchase invoice date');
 
         // Step 2: Process each item, calculate amounts
         let totalGrossAmount = 0;
@@ -200,6 +230,10 @@ async function createReturnWithDN(tx, dnNumber, data) {
 
                 const returnQty = item.imeiIds.length;
 
+                // Calculate proportional discount first, then GST on the
+                // post-discount (taxable) amount — mirrors how the original
+                // purchase entry computes tax off (amount - discount), not
+                // off the raw purchaseRate.
                 const grossAmount = round2(lineItem.purchaseRate * returnQty);
                 const discountAmount = round2(grossAmount * (lineItem.discountPercent / 100));
                 const taxableAmount = round2(grossAmount - discountAmount);
@@ -227,7 +261,8 @@ async function createReturnWithDN(tx, dnNumber, data) {
                 // ── Accessory / Qty Product ───────────────────────────
 
                 const returnQty = Number(item.returnQty);
-                const returnableQty = lineItem.qty - lineItem.returnedQty;
+                const imeiCount = await tx.purchaseIMEI.count({ where: { purchaseItemId: lineItem.id } });
+                const returnableQty = lineItem.qty - imeiCount - lineItem.returnedQty;
 
                 if (!returnQty || returnQty <= 0)
                     throw new Error(`Invalid returnQty for item ${item.purchaseItemId}`);
@@ -268,6 +303,7 @@ async function createReturnWithDN(tx, dnNumber, data) {
                 purchaseId: Number(data.purchaseId),
                 supplierId: Number(data.supplierId),
                 returnType: data.returnType,
+                returnDate,
                 reason: data.reason,
                 notes: data.notes || null,
                 grossAmount: totalGrossAmount,
@@ -278,6 +314,24 @@ async function createReturnWithDN(tx, dnNumber, data) {
                 netAmount: totalNetAmount,
                 status: 'COMPLETED',
             }
+        });
+
+        // ── Post to Supplier Ledger ──────────────────────────
+        // A return reduces what we owe the supplier — the reverse of a
+        // purchase — so this is a DEBIT entry, same table/shape as the
+        // PURCHASE credit entry posted by purchase.service.js.
+        await tx.supplierLedger.create({
+            data: {
+                supplierId: Number(data.supplierId),
+                date: returnDate,
+                voucherNo: dnNumber,
+                voucherType: 'PURCHASE_RETURN',
+                referenceId: purchaseReturn.id,
+                debit: round2(totalNetAmount),
+                credit: 0,
+                particulars: `No. ${dnNumber} Rs.${round2(totalNetAmount)}\nTo Purchase Return Account`,
+                remarks: null,
+            },
         });
 
         // Step 4: Process each item
@@ -390,7 +444,7 @@ async function getDebitNote(returnId) {
 
     return {
         dnNumber: data.dnNumber,
-        dnDate: data.createdAt,
+        dnDate: data.returnDate || data.createdAt,
         supplier: {
             name: data.supplier.supplierName,
             gstTin: data.supplier.gstTin,
@@ -432,7 +486,7 @@ async function getDebitNote(returnId) {
 }
 
 // ── Helper ────────────────────────────────────────────────────
-const round2 = (val) => Math.round(val * 100) / 100;
+const round2 = (val) => Math.round((Number(val) + Number.EPSILON) * 100) / 100;
 
 module.exports = {
     searchItem,

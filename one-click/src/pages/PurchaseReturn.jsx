@@ -1,7 +1,9 @@
 // src/pages/PurchaseReturn.jsx
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { purchaseReturnAPI, supplierAPI } from '../api/axios';
 import MasterLayout from '../components/MasterLayout';
+
 import '../styles/masterStyles.css';
 import './PurchaseReturn.css';
 import './PrintReport.css';
@@ -9,17 +11,19 @@ import './PrintReport.css';
 const REASONS = ['Damaged', 'Defective', 'Wrong Item', 'Excess Stock', 'Expired', 'Other'];
 const RETURN_MODES = ['Credit Note', 'Replacement', 'Cash Refund'];
 
-// Flatten a purchase's returnable items into selectable rows.
-// IMEI products → one row per available IMEI (qty fixed at 1).
-// Qty products (accessories) → one row per line with an editable return qty.
+const round2 = (v) => Math.round(Number(v || 0) * 100) / 100;
+
 const buildRows = (purchase) => {
   if (!purchase?.returnableItems) return [];
+
+  // IMEI / serial items — one row per available unit.
+  // Backend stores the number as `trackingNumber`, not `imeiNo`.
   const imeiRows = (purchase.returnableItems.imeiItems || []).map((im) => ({
     key: `i-${im.id}`,
     kind: 'imei',
     purchaseItemId: im.purchaseItemId ?? im.purchaseItem?.id,
     imeiId: im.id,
-    imeiNo: im.imeiNo || '',
+    imeiNo: im.trackingNumber || im.imeiNo || '',
     barcode: im.purchaseItem?.barcode || '',
     productName: im.purchaseItem?.productName || '',
     brand: im.purchaseItem?.brand || '',
@@ -34,44 +38,58 @@ const buildRows = (purchase) => {
     returnQty: 1,
     checked: false,
   }));
-  const qtyRows = (purchase.returnableItems.qtyItems || []).map((it) => {
-    const returnable = it.returnableQty ?? (Number(it.qty || 0) - Number(it.returnedQty || 0));
-    return {
-      key: `q-${it.id}`,
-      kind: 'qty',
-      purchaseItemId: it.id,
-      imeiId: null,
-      imeiNo: '',
-      barcode: it.barcode || '',
-      productName: it.productName || '',
-      brand: it.brand || '',
-      model: it.model || '',
-      hsnCode: it.hsnCode || '',
-      purchaseRate: Number(it.purchaseRate || 0),
-      discountPercent: Number(it.discountPercent || 0),
-      cgstPercent: Number(it.cgstPercent || 0),
-      sgstPercent: Number(it.sgstPercent || 0),
-      igstPercent: Number(it.igstPercent || 0),
-      returnableQty: returnable,
-      returnQty: returnable,
-      checked: false,
-    };
-  });
+
+  // Qty items — one row per invoice line; the user picks how many to return.
+  // Default is 1 (NOT the full returnable qty) so ticking/scanning a line
+  // never silently returns every unit on it.
+  const qtyRows = (purchase.returnableItems.qtyItems || [])
+    .map((it) => {
+      const returnable = Number(
+        it.returnableQty ?? (Number(it.qty || 0) - Number(it.returnedQty || 0)),
+      );
+      return {
+        key: `q-${it.id}`,
+        kind: 'qty',
+        purchaseItemId: it.id,
+        imeiId: null,
+        imeiNo: '',
+        barcode: it.barcode || '',
+        productName: it.productName || '',
+        brand: it.brand || '',
+        model: it.model || '',
+        hsnCode: it.hsnCode || '',
+        purchaseRate: Number(it.purchaseRate || 0),
+        discountPercent: Number(it.discountPercent || 0),
+        cgstPercent: Number(it.cgstPercent || 0),
+        sgstPercent: Number(it.sgstPercent || 0),
+        igstPercent: Number(it.igstPercent || 0),
+        returnableQty: returnable,
+        returnQty: returnable > 0 ? 1 : 0,
+        checked: false,
+      };
+    })
+    .filter((r) => r.returnableQty > 0);
+
   return [...imeiRows, ...qtyRows];
 };
 
-// Return credit math — mirrors purchaseReturn.service.js exactly: discount
-// is subtracted from the gross amount first, and GST is calculated on that
-// post-discount (taxable) amount, so on-screen totals equal the saved debit note.
+// Mirrors purchaseReturn.service.js line by line, including round2 at each
+// step, so on-screen and printed figures equal the saved debit note to the paisa.
 const rowValues = (r) => {
-  const gstPct = r.cgstPercent + r.sgstPercent + r.igstPercent;
   const qty = Number(r.returnQty) || 0;
-  const grossAmount = r.purchaseRate * qty;
-  const discountAmount = (grossAmount * (r.discountPercent || 0)) / 100;
-  const taxable = grossAmount - discountAmount;
-  const gstAmt = (taxable * gstPct) / 100;
-  return { gstPct, grossAmount, discountAmount, taxable, gstAmt, total: taxable + gstAmt };
+  const gstPct = r.cgstPercent + r.sgstPercent + r.igstPercent;
+  const grossAmount = round2(r.purchaseRate * qty);
+  const discountAmount = round2(grossAmount * ((r.discountPercent || 0) / 100));
+  const taxable = round2(grossAmount - discountAmount);
+  const cgstAmt = round2(taxable * (r.cgstPercent / 100));
+  const sgstAmt = round2(taxable * (r.sgstPercent / 100));
+  const igstAmt = round2(taxable * (r.igstPercent / 100));
+  const gstAmt = round2(cgstAmt + sgstAmt + igstAmt);
+  const total = round2(taxable + gstAmt);
+  return { gstPct, grossAmount, discountAmount, taxable, cgstAmt, sgstAmt, igstAmt, gstAmt, total };
 };
+
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : '—');
 
 export default function PurchaseReturn() {
   const [suppliers, setSuppliers] = useState([]);
@@ -79,7 +97,7 @@ export default function PurchaseReturn() {
   const [supplierPurchases, setSupplierPurchases] = useState([]);
   const [purchaseId, setPurchaseId] = useState('');
   const [rows, setRows] = useState([]);
-  const [returnDate, setReturnDate] = useState(new Date().toISOString().split('T')[0]);
+  const [returnDate, setReturnDate] = useState(new Date().toLocaleDateString('en-CA'));
   const [reason, setReason] = useState('');
   const [remark, setRemark] = useState('');
   const [returnMode, setReturnMode] = useState('Credit Note');
@@ -91,6 +109,10 @@ export default function PurchaseReturn() {
   const imeiRef = useRef(null);
   const [barcode, setBarcode] = useState('');
   const [imei, setImei] = useState('');
+
+  // Printing: 'note' = debit note of the return just saved, 'report' = all returns.
+  const [printMode, setPrintMode] = useState(null);
+  const [printNote, setPrintNote] = useState(null);
 
   const today = new Date().toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
@@ -108,6 +130,16 @@ export default function PurchaseReturn() {
   }, []);
 
   useEffect(() => { loadSuppliers(); loadReturns(); }, [loadSuppliers, loadReturns]);
+
+  // Render the chosen print block first, then open the print dialog,
+  // and remove the block again once printing finishes or is cancelled.
+  useEffect(() => {
+    if (!printMode) return undefined;
+    const done = () => { setPrintMode(null); setPrintNote(null); };
+    window.addEventListener('afterprint', done, { once: true });
+    const t = setTimeout(() => window.print(), 150);
+    return () => { clearTimeout(t); window.removeEventListener('afterprint', done); };
+  }, [printMode]);
 
   const selectedSupplier = suppliers.find((s) => String(s.id) === String(supplierId));
   const selectedPurchase = supplierPurchases.find((p) => String(p.id) === String(purchaseId));
@@ -137,21 +169,31 @@ export default function PurchaseReturn() {
   };
 
   const toggleRow = (key) =>
-    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, checked: !r.checked } : r)));
+    setRows((prev) => prev.map((r) => {
+      if (r.key !== key) return r;
+      const checked = !r.checked;
+      // Ticking a qty row that was set to 0 brings it back to 1
+      const returnQty = checked && r.kind === 'qty' && !r.returnQty ? 1 : r.returnQty;
+      return { ...r, checked, returnQty };
+    }));
 
   const setRowQty = (key, val) =>
     setRows((prev) => prev.map((r) => {
       if (r.key !== key) return r;
-      let q = Number(val) || 0;
+      let q = Math.floor(Number(val) || 0);
       if (q < 0) q = 0;
       if (q > r.returnableQty) q = r.returnableQty;
       return { ...r, returnQty: q, checked: q > 0 ? r.checked : false };
     }));
 
-  const checkAll = (on) => setRows((prev) => prev.map((r) => ({ ...r, checked: on })));
+  const checkAll = (on) => setRows((prev) => prev.map((r) => ({
+    ...r,
+    checked: on,
+    returnQty: on && r.kind === 'qty' && !r.returnQty ? 1 : r.returnQty,
+  })));
 
-  // Scan accelerator — ticks the matching row inside the selected supplier's
-  // invoices, auto-switching the invoice if the scanned item lives elsewhere.
+  // Scan accelerator — first scan ticks the row at qty 1, every further scan
+  // of the same barcode adds one more unit, up to what is still returnable.
   const handleScan = async (type) => {
     const value = (type === 'barcode' ? barcode : imei).trim();
     if (!value) return;
@@ -172,8 +214,6 @@ export default function PurchaseReturn() {
         return;
       }
 
-      // Ensure the right invoice is loaded, computing rows locally so we can
-      // tick within the same update (state set below is async).
       let workingRows = rows;
       if (String(scanPurchaseId) !== String(purchaseId)) {
         const purchase = supplierPurchases.find((p) => String(p.id) === String(scanPurchaseId));
@@ -186,8 +226,28 @@ export default function PurchaseReturn() {
       const target = workingRows.find((r) => r.key === matchKey);
       if (!target) { showToast('error', 'Item already returned or not available'); return; }
 
-      setRows(workingRows.map((r) => (r.key === matchKey ? { ...r, checked: true } : r)));
-      showToast('success', `Added ${type === 'imei' ? d.imeiNo : (target.productName || 'item')}`);
+      if (target.kind === 'imei' && target.checked) {
+        showToast('info', `${target.imeiNo || 'This unit'} is already selected`);
+        return;
+      }
+      if (target.kind === 'qty' && target.checked && target.returnQty >= target.returnableQty) {
+        showToast('error', `Only ${target.returnableQty} returnable for ${target.productName || 'this item'}`);
+        return;
+      }
+
+      let newQty = 1;
+      setRows(workingRows.map((r) => {
+        if (r.key !== matchKey) return r;
+        if (r.kind === 'qty' && r.checked) {
+          newQty = r.returnQty + 1;
+          return { ...r, returnQty: newQty };
+        }
+        return { ...r, checked: true, returnQty: 1 };
+      }));
+
+      showToast('success', type === 'imei'
+        ? `Added ${d.trackingNumber || target.imeiNo}`
+        : `Added ${target.productName || 'item'} (qty ${newQty})`);
     } catch (e) { showToast('error', e.message); }
     finally {
       setLoading(false);
@@ -203,19 +263,20 @@ export default function PurchaseReturn() {
       acc.qty += Number(r.returnQty) || 0;
       acc.gross += v.grossAmount;
       acc.discount += v.discountAmount;
-      acc.cgst += (v.taxable * r.cgstPercent) / 100;
-      acc.sgst += (v.taxable * r.sgstPercent) / 100;
-      acc.igst += (v.taxable * r.igstPercent) / 100;
+      acc.taxable += v.taxable;
+      acc.cgst += v.cgstAmt;
+      acc.sgst += v.sgstAmt;
+      acc.igst += v.igstAmt;
       acc.net += v.total;
       return acc;
     },
-    { qty: 0, gross: 0, discount: 0, cgst: 0, sgst: 0, igst: 0, net: 0 },
+    { qty: 0, gross: 0, discount: 0, taxable: 0, cgst: 0, sgst: 0, igst: 0, net: 0 },
   );
 
   const handleClear = () => {
     setSupplierId(''); setSupplierPurchases([]); resetItems();
     setReason(''); setRemark(''); setReturnMode('Credit Note'); setCreditNoteNo('');
-    setReturnDate(new Date().toISOString().split('T')[0]);
+    setReturnDate(new Date().toLocaleDateString('en-CA'));
   };
 
   const buildPayload = () => {
@@ -238,6 +299,7 @@ export default function PurchaseReturn() {
     return {
       purchaseId: Number(purchaseId),
       supplierId: Number(supplierId),
+      returnDate,
       returnType: returnMode,
       reason,
       notes: notes || null,
@@ -252,13 +314,48 @@ export default function PurchaseReturn() {
     if (!reason) return showToast('error', 'Select a reason for return');
     if (!returnMode) return showToast('error', 'Select a return mode');
 
+    // Snapshot everything the debit note needs BEFORE handleClear wipes it
+    const snapshot = {
+      returnDate,
+      reason,
+      returnMode,
+      remark: remark.trim(),
+      creditNoteNo: creditNoteNo.trim(),
+      supplierName: selectedSupplier?.supplierName || '',
+      supplierCode: selectedSupplier?.supplierId || '',
+      supplierGstin: selectedSupplier?.gstTin || '',
+      invoiceNo: selectedPurchase?.invoiceNo || '',
+      invoiceDate: selectedPurchase?.invoiceDate || null,
+      purchaseNo: selectedPurchase?.purchaseNo || '',
+      items: checkedRows.map((r) => ({ ...r, ...rowValues(r) })),
+      totals: { ...totals },
+    };
+
     setLoading(true);
     try {
       const res = await purchaseReturnAPI.create(buildPayload());
-      showToast('success', `Return saved — ${res.data?.dnNumber || 'done'}`);
+      const saved = res.data || {};
+      showToast('success', `Return saved — ${saved.dnNumber || 'done'}`);
       handleClear();
       await loadReturns();
-      if (print) setTimeout(() => window.print(), 300);
+
+      if (print) {
+        // Prefer the totals the server actually saved
+        setPrintNote({
+          ...snapshot,
+          dnNumber: saved.dnNumber || '—',
+          totals: {
+            ...snapshot.totals,
+            gross: saved.grossAmount ?? snapshot.totals.gross,
+            discount: saved.discountAmount ?? snapshot.totals.discount,
+            cgst: saved.cgstAmount ?? snapshot.totals.cgst,
+            sgst: saved.sgstAmount ?? snapshot.totals.sgst,
+            igst: saved.igstAmount ?? snapshot.totals.igst,
+            net: saved.netAmount ?? snapshot.totals.net,
+          },
+        });
+        setPrintMode('note');
+      }
     } catch (e) { showToast('error', e.message); }
     finally { setLoading(false); }
   };
@@ -274,9 +371,25 @@ export default function PurchaseReturn() {
             <h1 className="ms-page-title">Product Return</h1>
             <p className="ms-page-subtitle">Create and manage purchase return entries</p>
           </div>
-          <div className="ms-entry-date-box">
-            <span className="ms-entry-label">ENTRY DATE</span>
-            <span className="ms-entry-value">{today}</span>
+
+          <div className="pret-header-actions">
+            <button
+              type="button"
+              className="ms-btn ms-btn-print pret-report-btn"
+              onClick={() => setPrintMode('report')}
+              disabled={returns.length === 0}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+              PRINT RETURN REPORT
+            </button>
+            <div className="ms-entry-date-box">
+              <span className="ms-entry-label">ENTRY DATE</span>
+              <span className="ms-entry-value">{today}</span>
+            </div>
           </div>
         </div>
 
@@ -306,24 +419,20 @@ export default function PurchaseReturn() {
               <label className="ms-label">Supplier Code</label>
               <input className="ms-input ms-input-disabled" value={selectedSupplier?.supplierId || '—'} readOnly />
             </div>
-          </div>
-
-          <div className="ms-row">
             <div className="ms-field flex-2">
               <label className="ms-label">Ref. Invoice *</label>
               <select className="ms-select" value={purchaseId} onChange={handleInvoiceChange} disabled={!supplierId}>
                 <option value="">{supplierId ? 'Select returnable invoice' : 'Select a supplier first'}</option>
                 {supplierPurchases.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.invoiceNo} · {p.invoiceDate ? new Date(p.invoiceDate).toLocaleDateString('en-GB') : '—'} · {p.purchaseNo}
+                    {p.invoiceNo} · {fmtDate(p.invoiceDate)} · {p.purchaseNo}
                   </option>
                 ))}
               </select>
             </div>
             <div className="ms-field">
               <label className="ms-label">Ref. Invoice Date</label>
-              <input className="ms-input ms-input-disabled"
-                value={selectedPurchase?.invoiceDate ? new Date(selectedPurchase.invoiceDate).toLocaleDateString('en-GB') : '—'} readOnly />
+              <input className="ms-input ms-input-disabled" value={fmtDate(selectedPurchase?.invoiceDate)} readOnly />
             </div>
           </div>
         </div>
@@ -400,8 +509,11 @@ export default function PurchaseReturn() {
                       <td className="ms-td">{r.hsnCode || '—'}</td>
                       <td className="ms-td pret-c">
                         {r.kind === 'imei' ? 1 : (
-                          <input className="ms-input m-0 pret-qty" type="number" min="0" max={r.returnableQty}
-                            value={r.returnQty} onChange={(e) => setRowQty(r.key, e.target.value)} />
+                          <span className="pret-qty-wrap">
+                            <input className="ms-input m-0 pret-qty" type="number" min="0" max={r.returnableQty}
+                              value={r.returnQty} onChange={(e) => setRowQty(r.key, e.target.value)} />
+                            <span className="pret-sub">/ {r.returnableQty}</span>
+                          </span>
                         )}
                       </td>
                       <td className="ms-td pret-r">{fmt(r.purchaseRate)}</td>
@@ -423,7 +535,7 @@ export default function PurchaseReturn() {
 
         {/* ── Reason + mode + totals ── */}
         <div className="pret-bottom-grid mt-16">
-          <div className="ms-form-card">
+          <div className="ms-form-cards">
             <div className="pret-section-label">REASON FOR RETURN</div>
             <div className="ms-row">
               <div className="ms-field">
@@ -437,9 +549,6 @@ export default function PurchaseReturn() {
                 <label className="ms-label">Remark (Optional)</label>
                 <input className="ms-input" value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="Enter remarks…" />
               </div>
-            </div>
-            <div className="pret-section-label mt-16">RETURN MODE</div>
-            <div className="ms-row">
               <div className="ms-field">
                 <label className="ms-label">Mode *</label>
                 <select className="ms-select" value={returnMode} onChange={(e) => setReturnMode(e.target.value)}>
@@ -453,11 +562,11 @@ export default function PurchaseReturn() {
             </div>
           </div>
 
-          <div className="ms-form-card">
+          <div className="ms-form-carrd">
             <div className="pret-section-label">RETURN SUMMARY</div>
             <div className="pret-sum-row"><span>Gross Amount</span><span>₹{fmt(totals.gross)}</span></div>
             <div className="pret-sum-row"><span>Discount</span><span>−₹{fmt(totals.discount)}</span></div>
-            <div className="pret-sum-row"><span>Taxable Amount</span><span>₹{fmt(totals.gross - totals.discount)}</span></div>
+            <div className="pret-sum-row"><span>Taxable Amount</span><span>₹{fmt(totals.taxable)}</span></div>
             <div className="pret-sum-row"><span>CGST</span><span>₹{fmt(totals.cgst)}</span></div>
             <div className="pret-sum-row"><span>SGST</span><span>₹{fmt(totals.sgst)}</span></div>
             <div className="pret-sum-row"><span>IGST</span><span>₹{fmt(totals.igst)}</span></div>
@@ -484,99 +593,167 @@ export default function PurchaseReturn() {
             </button>
           </div>
         </div>
-
-        {/* ── All returns ── */}
-        {/* <div className="ms-table-card mt-16">
-          <div className="ms-table-header">
-            <span className="ms-table-title">Purchase Returns ({returns.length})</span>
-            <button className="ms-btn ms-btn-print" onClick={() => window.print()}>PRINT</button>
-          </div>
-          <div className="ms-table-wrap">
-            <table className="ms-table">
-              <thead>
-                <tr>
-                  {['Sr.', 'DN No', 'Date', 'Ref Invoice', 'Supplier', 'Type', 'Reason', 'Net Credit', 'Status'].map((h) => (
-                    <th key={h} className="ms-th">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {returns.length === 0 ? (
-                  <tr><td colSpan={9} className="ms-empty">No returns yet</td></tr>
-                ) : returns.map((r, i) => (
-                  <tr key={r.id} className="ms-tr">
-                    <td className="ms-td">{i + 1}</td>
-                    <td className="ms-td pret-bold pret-blue">{r.dnNumber}</td>
-                    <td className="ms-td">{r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-GB') : '—'}</td>
-                    <td className="ms-td">{r.purchase?.invoiceNo || '—'}</td>
-                    <td className="ms-td">{r.supplier?.supplierName || '—'}</td>
-                    <td className="ms-td">{r.returnType || '—'}</td>
-                    <td className="ms-td">{r.reason || '—'}</td>
-                    <td className="ms-td pret-r">₹{fmt(r.netAmount)}</td>
-                    <td className="ms-td"><span className="ms-badge badge-multi">{r.status || 'COMPLETED'}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="ms-table-footer">Showing {returns.length} record{returns.length !== 1 ? 's' : ''}</div>
-        </div> */}
       </div>
 
-      {/* ── Print report (returns list) ── */}
-      <div className="pr-print-only">
-        <div className="pr-ph-row">
-          <div>
-            <div className="pr-ph-company">SMART STS</div>
-            <div className="pr-ph-tagline">Smart Service &amp; Trading Solutions</div>
+      {/* ── Print: returns list report ── */}
+      {printMode === 'report' && createPortal(
+        <div className="pret-print-root pr-print-only">
+          <div className="pr-ph-row">
+            <div>
+              <div className="pr-ph-company">SMART STS</div>
+              <div className="pr-ph-tagline">Smart Service &amp; Trading Solutions</div>
+            </div>
+            <div className="pr-ph-right">
+              <div className="pr-ph-title">PURCHASE RETURN REPORT</div>
+              <div className="pr-ph-meta">{returns.length} records · Printed: {today}</div>
+            </div>
           </div>
-          <div className="pr-ph-right">
-            <div className="pr-ph-title">PURCHASE RETURN REPORT</div>
-            <div className="pr-ph-meta">{returns.length} records · Printed: {today}</div>
+          <hr className="pr-ph-rule" />
+          <div className="pr-ps-strip">
+            <div className="pr-ps-cell">
+              <span className="pr-ps-label">Total Returns</span>
+              <span className="pr-ps-value">{returns.length}</span>
+            </div>
+            <div className="pr-ps-cell pr-ps-accent">
+              <span className="pr-ps-label">Total Credit</span>
+              <span className="pr-ps-value pr-ps-money">₹{fmt(returns.reduce((s, r) => s + Number(r.netAmount || 0), 0))}</span>
+            </div>
           </div>
-        </div>
-        <hr className="pr-ph-rule" />
-        <div className="pr-ps-strip">
-          <div className="pr-ps-cell">
-            <span className="pr-ps-label">Total Returns</span>
-            <span className="pr-ps-value">{returns.length}</span>
-          </div>
-          <div className="pr-ps-cell pr-ps-accent">
-            <span className="pr-ps-label">Total Credit</span>
-            <span className="pr-ps-value pr-ps-money">₹{fmt(returns.reduce((s, r) => s + Number(r.netAmount || 0), 0))}</span>
-          </div>
-        </div>
-        <table className="pr-pt">
-          <thead>
-            <tr>
-              <th className="pr-pt-th pr-pt-sr">Sr.</th>
-              <th className="pr-pt-th">DN No</th>
-              <th className="pr-pt-th">Date</th>
-              <th className="pr-pt-th">Ref Invoice</th>
-              <th className="pr-pt-th">Supplier</th>
-              <th className="pr-pt-th">Type</th>
-              <th className="pr-pt-th pr-pt-r">Net Credit (₹)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {returns.map((r, i) => (
-              <tr key={r.id} className={i % 2 === 1 ? 'pr-pt-alt' : ''}>
-                <td className="pr-pt-td pr-pt-sr">{i + 1}</td>
-                <td className="pr-pt-td pr-pt-bold pr-pt-blue">{r.dnNumber}</td>
-                <td className="pr-pt-td">{r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-GB') : '—'}</td>
-                <td className="pr-pt-td">{r.purchase?.invoiceNo || '—'}</td>
-                <td className="pr-pt-td">{r.supplier?.supplierName || '—'}</td>
-                <td className="pr-pt-td">{r.returnType || '—'}</td>
-                <td className="pr-pt-td pr-pt-r pr-pt-bold">{fmt(r.netAmount)}</td>
+          <table className="pr-pt">
+            <thead>
+              <tr>
+                <th className="pr-pt-th pr-pt-sr">Sr.</th>
+                <th className="pr-pt-th">DN No</th>
+                <th className="pr-pt-th">Date</th>
+                <th className="pr-pt-th">Ref Invoice</th>
+                <th className="pr-pt-th">Supplier</th>
+                <th className="pr-pt-th">Type</th>
+                <th className="pr-pt-th pr-pt-r">Net Credit (₹)</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="pr-pf-row">
-          <span>Generated by Smart STS · {today}</span>
-          <div className="pr-pf-sig">Authorised Signatory</div>
-        </div>
-      </div>
+            </thead>
+            <tbody>
+              {returns.map((r, i) => (
+                <tr key={r.id} className={i % 2 === 1 ? 'pr-pt-alt' : ''}>
+                  <td className="pr-pt-td pr-pt-sr">{i + 1}</td>
+                  <td className="pr-pt-td pr-pt-bold pr-pt-blue">{r.dnNumber}</td>
+                  <td className="pr-pt-td">{fmtDate(r.returnDate || r.createdAt)}</td>
+                  <td className="pr-pt-td">{r.purchase?.invoiceNo || '—'}</td>
+                  <td className="pr-pt-td">{r.supplier?.supplierName || '—'}</td>
+                  <td className="pr-pt-td">{r.returnType || '—'}</td>
+                  <td className="pr-pt-td pr-pt-r pr-pt-bold">{fmt(r.netAmount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="pr-pf-row">
+            <span>Generated by Smart STS · {today}</span>
+            <div className="pr-pf-sig">Authorised Signatory</div>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* ── Print: debit note for the return just saved ── */}
+      {printMode === 'note' && printNote && createPortal(
+        <div className="pret-print-root pr-print-only pret-dn">
+          <div className="pr-ph-row">
+            <div>
+              <div className="pr-ph-company">SMART STS</div>
+              <div className="pr-ph-tagline">Smart Service &amp; Trading Solutions</div>
+            </div>
+            <div className="pr-ph-right">
+              <div className="pr-ph-title">DEBIT NOTE</div>
+              <div className="pr-ph-meta">Purchase Return · {printNote.dnNumber}</div>
+            </div>
+          </div>
+          <hr className="pr-ph-rule" />
+
+          <div className="pret-dn-meta">
+            <div className="pret-dn-block">
+              <div className="pret-dn-block-title">Supplier</div>
+              <div className="pret-dn-strong">{printNote.supplierName || '—'}</div>
+              <div>Code: {printNote.supplierCode || '—'}</div>
+              {printNote.supplierGstin && <div>GSTIN: {printNote.supplierGstin}</div>}
+            </div>
+            <div className="pret-dn-block">
+              <div className="pret-dn-block-title">Debit Note</div>
+              <div><span>DN No:</span> <b>{printNote.dnNumber}</b></div>
+              <div><span>Return Date:</span> {fmtDate(printNote.returnDate)}</div>
+              <div><span>Mode:</span> {printNote.returnMode}</div>
+              <div><span>Reason:</span> {printNote.reason}</div>
+            </div>
+            <div className="pret-dn-block">
+              <div className="pret-dn-block-title">Against Invoice</div>
+              <div><span>Invoice No:</span> <b>{printNote.invoiceNo || '—'}</b></div>
+              <div><span>Invoice Date:</span> {fmtDate(printNote.invoiceDate)}</div>
+              {printNote.purchaseNo && <div><span>Purchase No:</span> {printNote.purchaseNo}</div>}
+              {printNote.creditNoteNo && <div><span>Supplier CN No:</span> {printNote.creditNoteNo}</div>}
+            </div>
+          </div>
+
+          <table className="pr-pt pret-dn-table">
+            <thead>
+              <tr>
+                <th className="pr-pt-th pr-pt-sr">Sr.</th>
+                <th className="pr-pt-th">Product</th>
+                <th className="pr-pt-th">Barcode</th>
+                <th className="pr-pt-th">IMEI / Serial</th>
+                <th className="pr-pt-th">HSN</th>
+                <th className="pr-pt-th pr-pt-r">Qty</th>
+                <th className="pr-pt-th pr-pt-r">Rate</th>
+                <th className="pr-pt-th pr-pt-r">Disc</th>
+                <th className="pr-pt-th pr-pt-r">Taxable</th>
+                <th className="pr-pt-th pr-pt-r">GST %</th>
+                <th className="pr-pt-th pr-pt-r">GST</th>
+                <th className="pr-pt-th pr-pt-r">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {printNote.items.map((r, i) => (
+                <tr key={r.key} className={i % 2 === 1 ? 'pr-pt-alt' : ''}>
+                  <td className="pr-pt-td pr-pt-sr">{i + 1}</td>
+                  <td className="pr-pt-td">
+                    {r.productName || '—'}
+                    {(r.brand || r.model) && <div className="pret-dn-sub">{[r.brand, r.model].filter(Boolean).join(' ')}</div>}
+                  </td>
+                  <td className="pr-pt-td">{r.barcode || '—'}</td>
+                  <td className="pr-pt-td">{r.imeiNo || '—'}</td>
+                  <td className="pr-pt-td">{r.hsnCode || '—'}</td>
+                  <td className="pr-pt-td pr-pt-r">{r.returnQty}</td>
+                  <td className="pr-pt-td pr-pt-r">{fmt(r.purchaseRate)}</td>
+                  <td className="pr-pt-td pr-pt-r">{fmt(r.discountAmount)}</td>
+                  <td className="pr-pt-td pr-pt-r">{fmt(r.taxable)}</td>
+                  <td className="pr-pt-td pr-pt-r">{r.gstPct}%</td>
+                  <td className="pr-pt-td pr-pt-r">{fmt(r.gstAmt)}</td>
+                  <td className="pr-pt-td pr-pt-r pr-pt-bold">{fmt(r.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="pret-dn-footer">
+            <div className="pret-dn-notes">
+              <div><span>Total Qty:</span> <b>{printNote.totals.qty}</b></div>
+              {printNote.remark && <div><span>Remark:</span> {printNote.remark}</div>}
+            </div>
+            <div className="pret-dn-totals">
+              <div><span>Gross Amount</span><span>₹{fmt(printNote.totals.gross)}</span></div>
+              <div><span>Discount</span><span>−₹{fmt(printNote.totals.discount)}</span></div>
+              <div><span>Taxable Amount</span><span>₹{fmt(printNote.totals.gross - printNote.totals.discount)}</span></div>
+              {Number(printNote.totals.cgst) > 0 && <div><span>CGST</span><span>₹{fmt(printNote.totals.cgst)}</span></div>}
+              {Number(printNote.totals.sgst) > 0 && <div><span>SGST</span><span>₹{fmt(printNote.totals.sgst)}</span></div>}
+              {Number(printNote.totals.igst) > 0 && <div><span>IGST</span><span>₹{fmt(printNote.totals.igst)}</span></div>}
+              <div className="pret-dn-net"><span>Net Debit</span><span>₹{fmt(printNote.totals.net)}</span></div>
+            </div>
+          </div>
+
+          <div className="pr-pf-row">
+            <span>Generated by Smart STS · {today}</span>
+            <div className="pr-pf-sig">Authorised Signatory</div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </MasterLayout>
   );
 }

@@ -1,7 +1,9 @@
 // src/pages/ChangeMaster.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useRef,useEffect, useCallback } from 'react';
 import { changeAPI, productAPI } from '../api/axios';
 import MasterLayout from '../components/MasterLayout';
+
+import useEnterNavigation from '../hooks/useEnterNavigation';
 import '../styles/masterStyles.css';
 import './ChangeMaster.css';
 
@@ -13,6 +15,8 @@ const EMPTY_IMEI   = { newImeiNo: '' };
 const TAX_OPTIONS  = ['Standard (20%)', 'GST 5%', 'GST 12%', 'GST 18%', 'GST 28%', 'Exempt (0%)'];
 
 export default function ChangeMaster() {
+  const pageRef = useRef(null);
+  useEnterNavigation(pageRef);
   const [tab,      setTab]      = useState(0);
   const [filter,   setFilter]   = useState(EMPTY_FILTER);
   const [items,    setItems]    = useState([]);
@@ -100,7 +104,7 @@ export default function ChangeMaster() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div  ref={pageRef} className="ms-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Change Master</h1>

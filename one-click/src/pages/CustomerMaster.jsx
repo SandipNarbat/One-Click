@@ -1,19 +1,21 @@
 // src/pages/CustomerMaster.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { customerAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import MasterLayout from '../components/MasterLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
 import '../styles/masterStyles.css';
 import './CustomerMaster.css';
 import './PrintReport.css';
 
 const INDIAN_STATES = [
-  'Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh',
-  'Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka',
-  'Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram',
-  'Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana',
-  'Tripura','Uttar Pradesh','Uttarakhand','West Bengal',
-  'Delhi','Jammu & Kashmir','Ladakh','Puducherry'
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
+  'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka',
+  'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram',
+  'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
+  'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+  'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Puducherry'
 ];
 
 const EMPTY_FORM = {
@@ -25,14 +27,16 @@ const EMPTY_FORM = {
 const DRAFT_KEY = 'customer-master';
 
 export default function CustomerMaster() {
-  const [form,      setForm]      = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY_FORM, ...d } : EMPTY_FORM; });
-  const [hasDraft]               = useState(() => !!readDraft(DRAFT_KEY));
+  const pageRef = useRef(null);
+  useEnterNavigation(pageRef);
+  const [form, setForm] = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY_FORM, ...d } : EMPTY_FORM; });
+  const [hasDraft] = useState(() => !!readDraft(DRAFT_KEY));
   const [customers, setCustomers] = useState([]);
-  const [selected,  setSelected]  = useState(null);
-  const [nextId,    setNextId]    = useState('CUST-0001');
-  const [loading,   setLoading]   = useState(false);
-  const [toast,     setToast]     = useState(null);
-  const [search,    setSearch]    = useState('');
+  const [selected, setSelected] = useState(null);
+  const [nextId, setNextId] = useState('CUST-0001');
+  const [loading, setLoading] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [search, setSearch] = useState('');
 
   const today = new Date().toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric'
@@ -44,7 +48,7 @@ export default function CustomerMaster() {
   }, []);
 
   const loadNextId = useCallback(async () => {
-    try { const res = await customerAPI.getNextId(); setNextId(res.data); } catch {}
+    try { const res = await customerAPI.getNextId(); setNextId(res.data); } catch { }
   }, []);
 
   useEffect(() => { loadCustomers(); loadNextId(); }, [loadCustomers, loadNextId]);
@@ -70,14 +74,14 @@ export default function CustomerMaster() {
     setSelected(customer);
     setForm({
       customerName: customer.customerName || '',
-      email:        customer.email        || '',
-      contactNo:    customer.contactNo    || '',
-      mobileNo:     customer.mobileNo     || '',
-      address:      customer.address      || '',
-      state:        customer.state        || '',
-      gstTin:       customer.gstTin       || '',
-      aadharNo:     customer.aadharNo     || '',
-      panNo:        customer.panNo        || '',
+      email: customer.email || '',
+      contactNo: customer.contactNo || '',
+      mobileNo: customer.mobileNo || '',
+      address: customer.address || '',
+      state: customer.state || '',
+      gstTin: customer.gstTin || '',
+      aadharNo: customer.aadharNo || '',
+      panNo: customer.panNo || '',
     });
   };
 
@@ -130,7 +134,7 @@ export default function CustomerMaster() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div  ref={pageRef} className="ms-page">
         {/* Page header */}
         <div className="ms-page-header">
           <div>
@@ -226,29 +230,29 @@ export default function CustomerMaster() {
               <span>+</span> ADD
             </button>
             <button className="ms-btn ms-btn-edit" onClick={handleSave} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
               EDIT
             </button>
             <button className="ms-btn ms-btn-delete" onClick={handleDelete} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>
               DELETE
             </button>
             <button className="ms-btn ms-btn-clear" onClick={handleClear}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
               CLEAR
             </button>
           </div>
           <div className="ms-action-right">
             <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
               SAVE
             </button>
             <button className="ms-btn ms-btn-print" onClick={() => window.print()}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
               PRINT
             </button>
             <button className="ms-btn ms-btn-back" onClick={handleClear}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
               BACK
             </button>
           </div>

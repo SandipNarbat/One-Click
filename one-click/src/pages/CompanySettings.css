@@ -1,0 +1,395 @@
+/* =========================================================
+   Company Settings
+   ========================================================= */
+
+.company-settings-page {
+  padding: 20px 28px 20px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: var(--text-primary);
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  box-sizing: border-box;
+}
+
+/* ── Header ───────────────────────────────────────────── */
+
+.company-settings-header {
+  display: flex;
+  gap : 20px;
+  
+  /* justify-content: space-evenly; */
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.company-settings-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.company-settings-subtitle {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* ── Main Card ────────────────────────────────────────── */
+
+.company-settings-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-sizing: border-box;
+  height: calc(100% - 70px);
+  overflow: hidden;
+}
+
+/* ── Section ──────────────────────────────────────────── */
+
+.company-settings-section {
+  margin-bottom: 18px;
+}
+
+.company-settings-section:last-of-type {
+  margin-bottom: 0;
+}
+
+.company-settings-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  margin: 0 0 12px;
+  padding-bottom: 7px;
+
+  border-bottom: 1px solid var(--border-color);
+
+  color: var(--text-heading);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.company-settings-section-title::before {
+  content: '';
+  width: 3px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--color-brand, #4f46e5);
+}
+
+/* ── Form Rows ────────────────────────────────────────── */
+
+.company-settings-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 10px;
+  flex-wrap: nowrap;
+}
+
+.company-settings-row:last-child {
+  margin-bottom: 0;
+}
+
+/* ── Fields ───────────────────────────────────────────── */
+
+.company-settings-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 220px;
+}
+
+.company-settings-field-full {
+  flex: 1 1 100%;
+}
+
+.company-settings-label {
+  margin-bottom: 6px;
+
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.company-settings-required {
+  color: #ef4444;
+  margin-left: 3px;
+}
+
+/* ── Inputs ───────────────────────────────────────────── */
+
+.company-settings-input,
+.company-settings-textarea {
+  width: 100%;
+  box-sizing: border-box;
+
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+
+  outline: none;
+
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.company-settings-input {
+  height: 40px;
+  padding: 9px 12px;
+}
+
+.company-settings-textarea {
+  min-height: 58px;
+  max-height: 58px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.company-settings-input::placeholder,
+.company-settings-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.company-settings-input:focus,
+.company-settings-textarea:focus {
+  border-color: var(--color-brand, #4f46e5);
+  box-shadow: 0 0 0 2px
+    color-mix(
+      in srgb,
+      var(--color-brand, #4f46e5) 12%,
+      transparent
+    );
+}
+
+/* ── Disabled ─────────────────────────────────────────── */
+
+.company-settings-input:disabled,
+.company-settings-textarea:disabled {
+  background: var(--bg-input-disabled);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* ── Action Bar ───────────────────────────────────────── */
+
+.company-settings-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  margin-top: 14px;
+  padding-top: 12px;
+
+  border-top: 1px solid var(--border-color);
+}
+
+.company-settings-action-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.company-settings-action-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Save Button ──────────────────────────────────────── */
+
+.company-settings-save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  min-width: 100px;
+  height: 38px;
+  padding: 0 18px;
+
+  border: none;
+  border-radius: 6px;
+
+  background: #0891b2;
+  color: #fff;
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+
+  cursor: pointer;
+
+  transition:
+    opacity 0.15s ease,
+    transform 0.1s ease;
+}
+
+.company-settings-save-btn:hover {
+  opacity: 0.9;
+}
+
+.company-settings-save-btn:active {
+  transform: translateY(1px);
+}
+
+.company-settings-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Status Message ──────────────────────────────────── */
+
+.company-settings-message {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.company-settings-message-success {
+  color: #10b981;
+}
+
+.company-settings-message-error {
+  color: #ef4444;
+}
+
+/* ── Loading ──────────────────────────────────────────── */
+
+.company-settings-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 300px;
+
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ── Responsive ──────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .company-settings-page {
+    padding: 16px;
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .company-settings-card {
+    padding: 18px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .company-settings-field {
+    min-width: 100%;
+  }
+
+  .company-settings-row {
+    flex-wrap: wrap;
+  }
+
+  .company-settings-textarea {
+    max-height: none;
+  }
+
+  .company-settings-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+}
+/* ── Edit Button ─────────────────────────────────────── */
+
+.company-settings-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 100px;
+  height: 38px;
+  padding: 0 18px;
+
+  border: 1px solid var(--border-button);
+  border-radius: 6px;
+
+  background: var(--bg-btn-secondary);
+  color: var(--text-btn-secondary);
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.company-settings-edit-btn:hover {
+  background: var(--bg-hover);
+}
+
+.company-settings-edit-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* ── Cancel Button ───────────────────────────────────── */
+
+.company-settings-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 100px;
+  height: 38px;
+  padding: 0 18px;
+
+  border: 1px solid var(--border-button);
+  border-radius: 6px;
+
+  background: transparent;
+  color: var(--text-secondary);
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.company-settings-cancel-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.company-settings-cancel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

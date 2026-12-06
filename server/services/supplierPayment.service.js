@@ -316,13 +316,31 @@ async function getSupplierOutstandingSummary(supplierId) {
 // PURCHASE GRID (Outstanding Only / Fully Paid / All)
 // =========================================================
 
-async function getPurchaseGrid(supplierId, filter = 'OUTSTANDING_ONLY') {
+/**
+ * @param {number} supplierId
+ * @param {string} filter  'OUTSTANDING_ONLY' | 'FULLY_PAID' | 'ALL'
+ * @param {object} range   { fromDate?, toDate? } — optional ISO date
+ *   strings. Filters by invoiceDate, matching the reference software's
+ *   "Datewise Select" — when provided, only bills invoiced within this
+ *   range are returned, regardless of payment status filter above.
+ */
+async function getPurchaseGrid(supplierId, filter = 'OUTSTANDING_ONLY', range = {}) {
   const supplier = await prisma.supplier.findUnique({ where: { id: supplierId } });
   if (!supplier) throw makeError('Supplier not found', 404, 'SUPPLIER_NOT_FOUND');
 
+  const fromDate = range.fromDate ? new Date(range.fromDate) : null;
+  const toDate = range.toDate ? new Date(range.toDate) : null;
+  if (toDate) toDate.setHours(23, 59, 59, 999); // include the whole "to" day
+
   // Only SAVED purchases are payable — DRAFT isn't posted yet, CANCELLED never was.
   const purchases = await prisma.purchase.findMany({
-    where: { supplierId, status: 'SAVED' },
+    where: {
+      supplierId,
+      status: 'SAVED',
+      ...(fromDate || toDate
+        ? { invoiceDate: { ...(fromDate ? { gte: fromDate } : {}), ...(toDate ? { lte: toDate } : {}) } }
+        : {}),
+    },
     include: PURCHASE_WITH_LIVE_BALANCE_INCLUDE,
     orderBy: { invoiceDate: 'asc' },
   });
@@ -412,7 +430,7 @@ async function executePaymentCreation(tx, input) {
     throw makeError(`Invalid payment mode. Must be one of: ${validModes.join(', ')}`, 400, 'INVALID_PAYMENT_MODE');
   }
   if (mode !== 'CASH') {
-    if (!bankName || !transNo || !refNo || !transDate) {
+    if (!bankName || !transNo || !transDate) {
       throw makeError(
         'Bank name, transaction number, reference number, and transaction date are required for non-cash payments.',
         400,

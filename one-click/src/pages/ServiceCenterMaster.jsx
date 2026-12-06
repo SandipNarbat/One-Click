@@ -1,7 +1,9 @@
 // src/pages/ServiceCenterMaster.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState,useRef, useEffect, useCallback } from 'react';
 import { serviceCenterAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
 import MasterLayout from '../components/MasterLayout';
 import '../styles/masterStyles.css';
 import './ServiceCenterMaster.css';
@@ -12,6 +14,8 @@ const EMPTY_FORM = { productType: '', brandName: '', serviceCentreNo: '' };
 const DRAFT_KEY = 'service-center-master';
 
 export default function ServiceCenterMaster() {
+    const pageRef = useRef(null);
+    useEnterNavigation(pageRef);
   const [form,     setForm]     = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY_FORM, ...d } : EMPTY_FORM; });
   const [hasDraft]              = useState(() => !!readDraft(DRAFT_KEY));
   const [centers,  setCenters]  = useState([]);
@@ -99,7 +103,7 @@ export default function ServiceCenterMaster() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div  ref={pageRef} className="ms-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Service Center Master</h1>

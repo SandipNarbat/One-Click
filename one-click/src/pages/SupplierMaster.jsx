@@ -1,8 +1,9 @@
 // src/pages/SupplierMaster.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState,useRef, useEffect, useCallback } from 'react';
 import { supplierAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import MasterLayout from '../components/MasterLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
 import '../styles/masterStyles.css';
 import './SupplierMaster.css';
 import './PrintReport.css';
@@ -25,6 +26,8 @@ const EMPTY_FORM = {
 const DRAFT_KEY = 'supplier-master';
 
 export default function SupplierMaster() {
+  const pageRef = useRef(null);
+  useEnterNavigation(pageRef);
   const [form,       setForm]       = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY_FORM, ...d } : EMPTY_FORM; });
   const [hasDraft]                 = useState(() => !!readDraft(DRAFT_KEY));
   const [suppliers,  setSuppliers]  = useState([]);
@@ -120,7 +123,7 @@ export default function SupplierMaster() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div  ref={pageRef} className="ms-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Supplier Master</h1>

@@ -519,7 +519,10 @@
   color: #1f2937;
 }
 
-.se-scan-input::placeholder { color: #a78bfa; }
+.se-scan-input::placeholder { 
+  color: #a78bfa; 
+
+}
 
 .se-scan-suggestions {
   position: absolute;
@@ -605,3 +608,1017 @@
   font-weight: 700;
   color: #7e22ce;
 }
+
+/* Sales item table */
+.se-grid {
+  width: 100%;
+  min-width: 1180px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+/* Table header */
+.se-grid .ms-th {
+  height: 34px;
+  padding: 5px 6px;
+  font-size: 8px;
+  line-height: 1.15;
+  font-weight: 700;
+  white-space: normal !important;
+  word-break: normal;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+/* Table cells */
+.se-grid .ms-td {
+  height: 30px;
+  padding: 5px 6px;
+  font-size: 10px;
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+/* SR */
+.se-grid .ms-th:nth-child(1),
+.se-grid .ms-td:nth-child(1) {
+  width: 42px;
+}
+
+/* Barcode */
+.se-grid .ms-th:nth-child(2),
+.se-grid .ms-td:nth-child(2) {
+  width: 105px;
+}
+
+/* Product */
+.se-grid .ms-th:nth-child(3),
+.se-grid .ms-td:nth-child(3) {
+  width: 125px;
+}
+
+/* Model */
+.se-grid .ms-th:nth-child(4),
+.se-grid .ms-td:nth-child(4) {
+  width: 115px;
+}
+
+/* Qty */
+.se-grid .ms-th:nth-child(5),
+.se-grid .ms-td:nth-child(5) {
+  width: 80px;
+}
+
+/* Purchase Price */
+.se-grid .ms-th:nth-child(6),
+.se-grid .ms-td:nth-child(6) {
+  width: 125px;
+}
+
+/* Selling Rate */
+.se-grid .ms-th:nth-child(7),
+.se-grid .ms-td:nth-child(7) {
+  width: 115px;
+}
+
+/* Amount / Final Rate */
+.se-grid .ms-th:nth-child(8),
+.se-grid .ms-td:nth-child(8) {
+  width: 125px;
+}
+
+/* Discount */
+.se-grid .ms-th:nth-child(9),
+.se-grid .ms-td:nth-child(9) {
+  width: 75px;
+}
+
+/* GST */
+.se-grid .ms-th:nth-child(10),
+.se-grid .ms-td:nth-child(10) {
+  width: 70px;
+}
+
+/* IMEI / Serial */
+.se-grid .ms-th:nth-child(11),
+.se-grid .ms-td:nth-child(11) {
+  width: 120px;
+}
+
+/* Product/model text */
+.se-grid .ms-td:nth-child(3),
+.se-grid .ms-td:nth-child(4) {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Numeric headers */
+.se-grid .ms-th:nth-child(5),
+.se-grid .ms-th:nth-child(9),
+.se-grid .ms-th:nth-child(10) {
+  text-align: center;
+}
+
+.se-grid .ms-th:nth-child(6),
+.se-grid .ms-th:nth-child(7),
+.se-grid .ms-th:nth-child(8) {
+  text-align: right;
+}
+
+
+/* ============================================================
+   SALES ENTRY — COUNTER / POS REDESIGN
+   Keep the right summary sidebar unchanged.
+   Main area follows the supplied counter-sales reference.
+   ============================================================ */
+
+:root {
+  --se-counter-border: #d6dce5;
+  --se-counter-bg: #f8fafc;
+  --se-counter-input: #ffffff;
+  --se-counter-text: #1f2937;
+  --se-counter-muted: #64748b;
+  --se-counter-accent: #4f46e5;
+}
+
+/* Main page */
+.ms-page {
+  min-width: 0;
+}
+
+.se-layout {
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.se-layout-main {
+  min-width: 0;
+}
+
+/* ---------- Invoice / customer header ---------- */
+
+.se-header-compact {
+  padding: 12px 14px 10px;
+  background: #fff;
+  border: 1px solid var(--se-counter-border);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.se-header-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(100px, .8fr)
+    minmax(105px, .9fr)
+    minmax(115px, .9fr)
+    minmax(125px, 1fr)
+    minmax(135px, 1fr)
+    minmax(135px, 1fr)
+    minmax(150px, 1.2fr);
+  gap: 8px 9px;
+  align-items: end;
+}
+
+.se-hfield {
+  width: auto !important;
+  min-width: 0;
+}
+
+.se-hfield-xs,
+.se-hfield-xm,
+.se-hfield-sm,
+.se-hfield-grow {
+  width: auto !important;
+  min-width: 0;
+  max-width: none;
+}
+
+.se-hlabel {
+  color: #64748b;
+  font-size: 8px;
+  line-height: 1;
+  margin-bottom: 3px;
+  letter-spacing: .08em;
+}
+
+.se-hfield .ms-input,
+.se-hfield .ms-select {
+  width: 100%;
+  height: 31px;
+  min-height: 31px;
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: var(--se-counter-input);
+  color: var(--se-counter-text);
+  font-size: 11px;
+  box-sizing: border-box;
+}
+
+.se-hfield .ms-input:focus,
+.se-hfield .ms-select:focus {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 2px rgba(79,70,229,.08);
+}
+
+/* Make customer visually dominant like the reference */
+.se-header-grid > .se-hfield:nth-child(8) {
+  grid-column: span 3;
+}
+
+.se-header-grid > .se-hfield:nth-child(9) {
+  grid-column: span 1;
+}
+
+.se-header-grid > .se-hfield:nth-child(10),
+.se-header-grid > .se-hfield:nth-child(11) {
+  grid-column: span 1;
+}
+
+/* Payment detail row */
+.se-header-grid-sub {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid #e5e7eb;
+  grid-template-columns: repeat(5, minmax(110px, 1fr));
+  justify-content: start;
+}
+
+.se-header-grid-sub .se-hfield {
+  max-width: 190px;
+}
+
+/* ---------- Item section ---------- */
+
+.se-items-meta {
+  color: #64748b;
+}
+
+.ms-table-card.mt-16 {
+  margin-top: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--se-counter-border);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.ms-table-header {
+  min-height: 38px;
+  padding: 7px 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ms-table-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+/* Search/scan bar becomes the counter's Scan Barcode line */
+.se-scan-bar-wrap {
+  padding: 8px 10px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.se-scan-bar {
+  height: 32px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 0 9px;
+  background: #fff;
+  color: #64748b;
+}
+
+.se-scan-input {
+  padding: 7px 0;
+  font-size: 12px;
+  color: #1f2937;
+}
+
+.se-scan-input::placeholder {
+  color: #94a3b8;
+}
+
+/* ---------- Spreadsheet / counter grid ---------- */
+
+.ms-table-wrap {
+  width: 100%;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+}
+
+.se-grid {
+  width: 1350px !important;
+  min-width: 1350px !important;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.se-grid .ms-th {
+  height: 27px;
+  padding: 5px 6px;
+  background: #f1f5f9;
+  color: #475569;
+  border-right: 1px solid #dbe2ea;
+  border-bottom: 1px solid #cbd5e1;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.se-grid .ms-td {
+  height: 30px;
+  padding: 3px 5px;
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 10px;
+  vertical-align: middle;
+}
+
+.se-grid-row-saved {
+  background: #fff;
+}
+
+.se-grid-row-saved:hover {
+  background: #f8fafc;
+}
+
+.se-grid-row-entry {
+  background: #fffdf5;
+}
+.se-customer-name .ms-input::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.se-grid-row-entry .ms-input,
+.se-grid-row-entry .ms-select {
+  height: 27px;
+  min-height: 27px;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  padding: 3px 5px;
+  font-size: 10px;
+  background: #fff;
+}
+
+.se-grid-row-entry .se-cell-input:focus,
+.se-grid-row-entry .ms-select:focus {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 1px rgba(79,70,229,.12);
+}
+
+.se-grid .se-cell-readonly {
+  color: #64748b;
+  background: #f8fafc;
+}
+
+.se-grid-sub {
+  font-size: 8px;
+  color: #94a3b8;
+}
+
+.se-amount {
+  font-weight: 600;
+  color: #334155;
+}
+
+.se-final-rate-input {
+  border-color: #a855f7 !important;
+  background: #faf5ff !important;
+  color: #6d28d9 !important;
+}
+
+/* More compact scan/IMEI controls */
+.se-scan-wrap {
+  min-width: 0;
+  width: 100%;
+  gap: 3px;
+}
+
+.se-scan-wrap .ms-select {
+  width: 58px;
+  min-width: 58px;
+  height: 27px;
+  padding: 2px;
+  font-size: 8px;
+}
+
+.se-scan-wrap .se-cell-input {
+  min-width: 0;
+}
+
+/* ---------- Row action buttons ---------- */
+
+.se-row-actions {
+  gap: 3px;
+}
+
+.se-icon-btn {
+  width: 23px;
+  height: 23px;
+  border-radius: 4px;
+}
+
+.se-add-row-btn,
+.se-cancel-row-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+/* ---------- Stock information strip ---------- */
+
+.se-stock-strip td {
+  padding: 5px 8px !important;
+  background: #f8fafc;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.se-stock-chip {
+  margin-right: 16px;
+  font-size: 9px;
+  color: #475569;
+}
+
+.se-stock-chip strong {
+  color: #334155;
+}
+
+/* ---------- Bottom action area ---------- */
+
+.se-layout-main > .ms-action-bar {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid #dbe2ea;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.se-layout-main > .ms-action-bar .ms-btn {
+  min-height: 31px;
+  padding: 6px 13px;
+  border-radius: 4px;
+  font-size: 10px;
+}
+
+/* ---------- Right summary: intentionally preserve structure,
+   just keep it clean and stable beside the new counter layout ---------- */
+
+.se-summary-sidebar {
+  width: 300px;
+  flex: 0 0 300px;
+  position: sticky;
+  top: 12px;
+}
+
+.se-summary-box {
+  width: 100%;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #dbe2ea;
+  border-radius: 8px;
+  padding: 15px;
+}
+
+.se-summary-row {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.se-summary-total {
+  font-size: 17px;
+}
+
+/* ---------- Page header: compact counter style ---------- */
+
+.ms-page-header {
+  margin-bottom: 10px;
+}
+
+.ms-page-title {
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+.se-page-subtitle {
+  font-size: 10px;
+  color: #64748b;
+  gap: 8px;
+}
+
+.se-shortcut-hint {
+  font-size: 8px;
+  padding: 2px 6px;
+}
+
+/* ---------- Hide the old "open sale" search visually.
+   ALL SALES remains available as navigation. ---------- */
+
+.se-search-row {
+  display: none;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1250px) {
+  .se-layout {
+    gap: 12px;
+  }
+
+  .se-summary-sidebar {
+    width: 270px;
+    flex-basis: 270px;
+  }
+
+  .se-header-grid {
+    grid-template-columns: repeat(4, minmax(120px, 1fr));
+  }
+
+  .se-header-grid > .se-hfield:nth-child(8) {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .se-layout {
+    flex-direction: column;
+  }
+
+  .se-summary-sidebar {
+    width: 100%;
+    flex-basis: auto;
+    position: static;
+  }
+
+  .se-summary-box {
+    width: 100%;
+  }
+
+  .se-header-grid,
+  .se-header-grid-sub {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .se-header-grid > .se-hfield:nth-child(8) {
+    grid-column: span 2;
+  }
+}
+
+/* ---------- Print ---------- */
+@media print {
+  .se-summary-sidebar {
+    position: static;
+  }
+
+  .se-search-row,
+  .se-shortcut-hint,
+  .se-scan-bar-wrap {
+    display: none !important;
+  }
+}
+
+
+/* ============================================================
+   SALES ENTRY — COUNTER FORM STRUCTURE
+   Companion styles for SalesEntry_counter_style_updated.jsx
+   ============================================================ */
+
+.se-counter-top-row,
+.se-customer-row {
+  display: grid;
+  gap: 8px 9px;
+  align-items: end;
+}
+
+.se-counter-top-row {
+  grid-template-columns:
+    105px
+    125px
+    120px
+    135px
+    105px
+    155px
+    minmax(140px,1fr);
+}
+
+.se-customer-row {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid #e5e7eb;
+  grid-template-columns:
+    minmax(220px, 1.65fr)
+    minmax(120px, .85fr)
+    minmax(160px, 1.05fr)
+    minmax(145px, 1fr)
+    minmax(220px, 1.7fr)
+    minmax(120px, .85fr);
+}
+
+.se-counter-top-row .se-hfield,
+.se-customer-row .se-hfield {
+  min-width: 0;
+  width: auto !important;
+}
+
+.se-customer-name {
+  min-width: 0;
+}
+
+.se-customer-address {
+  min-width: 0;
+}
+
+.se-counter-top-row .se-hlabel,
+.se-customer-row .se-hlabel {
+  display: block;
+  font-size: 8px;
+  line-height: 1.1;
+  margin-bottom: 3px;
+  color: #64748b;
+  font-weight: 700;
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+
+.se-counter-top-row .ms-input,
+.se-counter-top-row .ms-select,
+.se-customer-row .ms-input,
+.se-customer-row .ms-select {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.se-customer-row .se-customer-address .ms-input {
+  text-overflow: ellipsis;
+}
+
+.se-counter-top-row .se-customer-address {
+  min-width: 0;
+}
+/* Totals immediately below the item table */
+.se-counter-bottom {
+  margin-top: 8px;
+  border: 1px solid #d7dee8;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.se-counter-totals,
+.se-counter-tax-row {
+  display: grid;
+  align-items: stretch;
+}
+
+.se-counter-totals {
+  grid-template-columns: repeat(4, minmax(110px, 1fr)) minmax(180px, 1.4fr);
+}
+
+.se-counter-tax-row {
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  border-top: 1px solid #e2e8f0;
+}
+
+.se-bottom-cell {
+  min-width: 0;
+  padding: 7px 10px;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.se-bottom-cell:last-child {
+  border-right: 0;
+}
+
+.se-bottom-cell span {
+  color: #64748b;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  white-space: nowrap;
+}
+
+.se-bottom-cell strong {
+  color: #334155;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.se-bottom-grand {
+  background: #f8fafc;
+}
+
+.se-bottom-grand strong {
+  color: #dc2626;
+  font-size: 16px;
+}
+
+.se-payment-section {
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  padding: 8px 10px;
+}
+
+.se-payment-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.se-payment-field {
+  flex: 0 1 150px;
+  min-width: 120px;
+}
+
+.se-payment-field .se-hlabel {
+  display: block;
+  font-size: 8px;
+  margin-bottom: 3px;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.se-payment-field .ms-input,
+.se-payment-field .ms-select {
+  width: 100%;
+  height: 31px;
+  min-height: 31px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.se-payment-remarks {
+  flex: 1 1 260px;
+}
+
+/* Keep the old reference's large empty work area when there are no items */
+.se-grid .ms-empty {
+  height: 190px;
+  vertical-align: top;
+  padding-top: 10px;
+  color: #94a3b8;
+  background: #fff;
+}
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .se-counter-top-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .se-customer-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .se-customer-name,
+  .se-customer-address {
+    grid-column: span 2;
+  }
+
+  .se-counter-totals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .se-bottom-grand {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 700px) {
+  .se-counter-top-row,
+  .se-customer-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .se-customer-name,
+  .se-customer-address {
+    grid-column: span 2;
+  }
+
+  .se-counter-totals,
+  .se-counter-tax-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .se-bottom-grand {
+    grid-column: span 2;
+  }
+
+  .se-bottom-cell {
+    border-bottom: 1px solid #e2e8f0;
+  }
+}
+
+
+
+/* Item toolbar beside Barcode / IMEI scanner */
+.se-scan-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.se-scan-toolbar .se-scan-bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.se-item-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.se-toolbar-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.se-toolbar-btn:hover:not(:disabled) { background: #f8fafc; }
+.se-toolbar-btn:disabled { opacity: .45; cursor: not-allowed; }
+.se-toolbar-edit { border-color: #c7d2fe; background: #eef2ff; color: #4338ca; }
+.se-toolbar-delete { border-color: #fecaca; background: #fef2f2; color: #dc2626; }
+.se-toolbar-add { border-color: #c4b5fd; background: #f5f3ff; color: #6d28d9; }
+
+.se-grid-row-saved { cursor: pointer; }
+.se-grid-row-selected td { background: #eef2ff !important; }
+.se-grid-row-selected:hover td { background: #e0e7ff !important; }
+
+@media (max-width: 800px) {
+  .se-scan-toolbar { flex-wrap: wrap; }
+  .se-scan-toolbar .se-scan-bar { flex: 1 1 100%; }
+  .se-item-toolbar { width: 100%; }
+  .se-toolbar-btn { flex: 1; }
+}
+
+
+/* ============================================================
+   FINAL — COMPACT SALES ITEM GRID
+   Fit all 11 columns inside the available main-panel width.
+   ============================================================ */
+
+.ms-table-wrap {
+  width: 100%;
+  overflow-x: hidden !important;
+}
+
+.se-grid {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+/* Tighter cells so the grid does not waste horizontal space */
+.se-grid .ms-th {
+  padding: 4px 5px !important;
+  font-size: 8px;
+}
+
+.se-grid .ms-td {
+  padding: 3px 4px !important;
+  font-size: 10px;
+}
+
+/* Balanced 11-column layout */
+.se-grid .ms-th:nth-child(1),
+.se-grid .ms-td:nth-child(1) { width: 4%; }
+
+.se-grid .ms-th:nth-child(2),
+.se-grid .ms-td:nth-child(2) { width: 10%; }
+
+.se-grid .ms-th:nth-child(3),
+.se-grid .ms-td:nth-child(3) { width: 14%; }
+
+.se-grid .ms-th:nth-child(4),
+.se-grid .ms-td:nth-child(4) { width:   8%; }
+
+.se-grid .ms-th:nth-child(5),
+.se-grid .ms-td:nth-child(5) { width: 7%; }
+
+.se-grid .ms-th:nth-child(6),
+.se-grid .ms-td:nth-child(6) { width: 12%; }
+
+.se-grid .ms-th:nth-child(7),
+.se-grid .ms-td:nth-child(7) { width: 11%; }
+
+.se-grid .ms-th:nth-child(8),
+.se-grid .ms-td:nth-child(8) { width: 11%; }
+
+.se-grid .ms-th:nth-child(9),
+.se-grid .ms-td:nth-child(9) { width: 6%; }
+
+.se-grid .ms-th:nth-child(10),
+.se-grid .ms-td:nth-child(10) { width: 5%; }
+
+.se-grid .ms-th:nth-child(11),
+.se-grid .ms-td:nth-child(11) { width: 12%; }
+
+/* Prevent controls from forcing the table wider */
+.se-grid .se-cell-input,
+.se-grid .ms-input,
+.se-grid .ms-select {
+  min-width: 0 !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.se-grid .se-scan-wrap {
+  min-width: 0 !important;
+  width: 100%;
+}
+
+.se-grid .se-scan-wrap .ms-select {
+  min-width: 0 !important;
+  width: 42px;
+  flex: 0 0 42px;
+}
+
+/* Keep long values inside their cells */
+.se-grid .ms-td:nth-child(2),
+.se-grid .ms-td:nth-child(3),
+.se-grid .ms-td:nth-child(4),
+.se-grid .ms-td:nth-child(11) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Customers already saved on the typed mobile ── */
+.se-number-matches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #92400e;
+}
+
+.se-number-chip {
+  padding: 2px 8px;
+  border: 1px solid #c4b5fd;
+  border-radius: 10px;
+  background: #f5f3ff;
+  color: #4c1d95;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.se-number-chip:hover { background: #ede9fe; }
+
+.se-number-chip small { color: #7c3aed; font-weight: 500; }
+
+.se-number-new { color: #047857; }
+/* ── Customers already saved on the typed mobile ── */
+.se-number-matches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #92400e;
+}
+
+.se-number-chip {
+  padding: 2px 8px;
+  border: 1px solid #c4b5fd;
+  border-radius: 10px;
+  background: #f5f3ff;
+  color: #4c1d95;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.se-number-chip:hover { background: #ede9fe; }
+
+.se-number-chip small { color: #7c3aed; font-weight: 500; }
+
+.se-number-new { color: #047857; }

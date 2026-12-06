@@ -211,9 +211,15 @@ export const purchaseReturnAPI = {
 export const supplierPaymentAPI = {
   searchSuppliers: (q)                 => api.get('/supplier-payment/suppliers/search', { params: { q } }),
   getOutstanding:  (supplierId)        => api.get(`/supplier-payment/outstanding/${supplierId}`),
-  getPending:      (supplierId, filter) => api.get(`/supplier-payment/pending/${supplierId}`, { params: { filter } }),
+  getPending:      (supplierId, filter, range = {}) =>
+    api.get(`/supplier-payment/pending/${supplierId}`, {
+      params: { filter, fromDate: range.fromDate, toDate: range.toDate },
+    }),
   autoAllocate:    (data)              => api.post('/supplier-payment/auto-allocate', data),
-  getLedger:       (supplierId)        => api.get(`/supplier-payment/ledger/${supplierId}`),
+  getLedger:       (supplierId, range = {}) =>
+    api.get(`/supplier-payment/ledger/${supplierId}`, {
+      params: { fromDate: range.fromDate, toDate: range.toDate },
+    }),
   list:            (params)            => api.get('/supplier-payment', { params }),
   getById:         (id)                => api.get(`/supplier-payment/${id}`),
   create:          (data)              => api.post('/supplier-payment', data),
@@ -232,5 +238,78 @@ export const buybackAPI = {
   sell:       (id, data)  => api.post(`/buyback/${id}/sell`, data),
   cancel:     (id)        => api.post(`/buyback/${id}/cancel`),
 };
+
+//---- FinanceStatusAPI=-----------------
+export const financeStatusAPI = {
+  getFinanceNames:      ()       => api.get('/financestatus/finance-names'),
+  getFinanceStatus:     (params) => api.get('/financestatus', { params }),
+  // payload: { saleId, amount, receiptDate, mode, referenceNo, remarks }
+  recordFinanceReceipt: (payload) => api.post('/financestatus/receipt', payload),
+  getReceipts:          (saleId) => api.get(`/financestatus/receipts/${saleId}`),
+};
+
+//===CUSTOMERPAYMENT API -----//////
+
+export const customerPaymentAPI = {
+  searchCustomers:       (q)                  => api.get('/customer-payment/customers/search', { params: { q } }),
+  getOutstandingSummary: (customerId)         => api.get(`/customer-payment/outstanding/${customerId}`),
+  getPendingInvoices:    (customerId, filter) => api.get(`/customer-payment/pending/${customerId}`, { params: { filter } }),
+  autoAllocate:          (customerId, paymentAmount) =>
+    api.post('/customer-payment/auto-allocate', { customerId, paymentAmount }),
+  getLedger:             (customerId, params) => api.get(`/customer-payment/ledger/${customerId}`, { params }),
+  listPayments:          (params)             => api.get('/customer-payment', { params }),
+  getById:               (id)                 => api.get(`/customer-payment/${id}`),
+  create:                (payload)            => api.post('/customer-payment', payload),
+  cancel:                (id, cancelReason)   => api.delete(`/customer-payment/${id}`, { data: { cancelReason } }),
+  getPrintData:          (id)                 => api.get(`/customer-payment/${id}/print`),
+};
+
+//===PAYMENT REMINDER API -----//////
+
+export const paymentReminderAPI = {
+  getCustomerDues: (params)  => api.get('/payment-reminder/customers', { params }),
+  getFinanceDues:  ()        => api.get('/payment-reminder/finance'),
+  getFollowUps:    (params)  => api.get('/payment-reminder/follow-ups', { params }),
+  // payload: { kind: 'CUSTOMER'|'FINANCE', saleId | financeName, channel, note, nextFollowUpDate }
+  addFollowUp:     (payload) => api.post('/payment-reminder/follow-ups', payload),
+};
+
+
+// -- SALES RETURN API -------------------
+
+export const saleReturnAPI = {
+  search: (type, value) =>
+    api.get('/sale-returns/search', {
+      params: { type, value }
+    }),
+
+  getReturnableItems: (saleId) =>
+    api.get(`/sale-returns/sale/${saleId}/items`),
+
+  getCustomerItems: (customerId) =>
+    api.get(`/sale-returns/customer/${customerId}/items`),
+
+  create: (data) =>
+    api.post('/sale-returns', data),
+
+  getAll: () =>
+    api.get('/sale-returns'),
+
+  getCreditNote: (id) =>
+    api.get(`/sale-returns/${id}/credit-note`),
+
+  getById: (id) =>
+    api.get(`/sale-returns/${id}`),
+};
+
+// =---- COMPANY API -----//
+
+export const companyAPI = {
+  get: () => api.get('/company'),
+  update: (data) => api.put('/company', data),
+};
+
+
+
 
 export default api;

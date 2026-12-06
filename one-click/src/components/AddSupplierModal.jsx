@@ -1,9 +1,4 @@
-// src/components/AddSupplierModal.jsx
-//
-// Plain from-scratch modal (fixed overlay + card) — no external
-// library, matching the app's existing ms-*/pm-* class conventions.
-// Used by Purchase Entry's "+ Add New Supplier" option so the user
-// never has to leave the Purchase Entry screen (Feature 6).
+
 
 import { useState } from 'react';
 import { supplierAPI } from '../api/axios';
@@ -32,9 +27,7 @@ export default function AddSupplierModal({ onClose, onCreated }) {
     setForm((f) => ({
       ...f,
       gstRegistered: value,
-      // Clearing the GST number here too (not just visually hiding the
-      // field) means there's no stale value left behind if they flip
-      // back to "No" after typing something in.
+    
       gstTin: value ? f.gstTin : '',
     }));
   };
