@@ -1,0 +1,78 @@
+/* src/pages/SalesReturn.css */
+@import './SalesEntry.css';
+
+/* ── Compact header card (same density approach as Sales Entry) ── */
+.sr-header-compact {
+  padding: 12px 16px;
+}
+
+/* ── "Against Invoice" search field + button ── */
+.sr-invoice-search {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  position: relative;
+}
+
+.sr-invoice-search .ms-input {
+  flex: 1;
+}
+
+.sr-invoice-search .ms-btn {
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+}
+
+/* ── Invoice match picker (shown when a search returns multiple hits) ── */
+.sr-invoice-matches {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 20;
+  margin-top: 4px;
+  background: #fff;
+  border: 1px solid #e4d4fb;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(88, 28, 135, 0.12);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.sr-invoice-match-row {
+  padding: 8px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid #f4ecfd;
+}
+
+.sr-invoice-match-row:hover { background: #faf5ff; }
+.sr-invoice-match-row:last-child { border-bottom: none; }
+
+/* ── Invoice Amount / Already Returned / Balance banner ── */
+.sr-banner {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #92400e;
+}
+
+.sr-banner strong { color: #78350f; }
+
+/* ── Refund Mode box (sits above the primary action buttons, below
+   the totals summary, in the sticky sidebar) ── */
+.sr-refund-box {
+  background: var(--surface-1, #f8f8fb);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

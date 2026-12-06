@@ -1,13 +1,16 @@
 // src/pages/PriceDrop.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState,useRef, useEffect, useCallback } from 'react';
 import { priceDropAPI, productAPI } from '../api/axios';
 import MasterLayout from '../components/MasterLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
 import '../styles/masterStyles.css';
 import './PriceDrop.css';
 
 const EMPTY_FORM = { productId: '', model: '', brand: '', newDp: '', newSalePrice: '', remark: '', startLabel: '' };
 
 export default function PriceDrop() {
+    const pageRef = useRef(null);
+  useEnterNavigation(pageRef);
   const [form,     setForm]     = useState(EMPTY_FORM);
   const [items,    setItems]    = useState([]);
   const [products, setProducts] = useState([]);
@@ -87,7 +90,7 @@ export default function PriceDrop() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div ref={pageRef} className="ms-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Price Adjustment</h1>

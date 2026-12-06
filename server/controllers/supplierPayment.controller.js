@@ -20,7 +20,8 @@ async function getOutstandingSummary(req, res) {
 
 async function getPendingInvoices(req, res) {
   try {
-    const grid = await service.getPurchaseGrid(Number(req.params.supplierId), req.query.filter);
+    const { filter, fromDate, toDate } = req.query;
+    const grid = await service.getPurchaseGrid(Number(req.params.supplierId), filter, { fromDate, toDate });
     res.status(200).json(grid);
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message });
@@ -94,7 +95,8 @@ async function getPrintData(req, res) {
 
 async function getSupplierLedger(req, res) {
   try {
-    const ledger = await service.getSupplierLedger(Number(req.params.supplierId));
+    const { fromDate, toDate } = req.query;
+    const ledger = await service.getSupplierLedger(Number(req.params.supplierId), { fromDate, toDate });
     res.status(200).json(ledger);
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message });

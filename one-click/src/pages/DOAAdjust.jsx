@@ -1,7 +1,9 @@
 // src/pages/DOAAdjust.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState,useRef, useEffect, useCallback } from 'react';
 import { doaAPI, supplierAPI } from '../api/axios';
 import MasterLayout from '../components/MasterLayout';
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
 import '../styles/masterStyles.css';
 import './DOAAdjust.css';
 
@@ -11,6 +13,8 @@ const EMPTY_FORM = {
 };
 
 export default function DOAAdjust() {
+    const pageRef = useRef(null);
+  useEnterNavigation(pageRef);
   const [form,      setForm]      = useState(EMPTY_FORM);
   const [records,   setRecords]   = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -114,7 +118,7 @@ export default function DOAAdjust() {
           {toast.msg}
         </div>
       )}
-      <div className="ms-page">
+      <div ref={pageRef} className="ms-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">DOA Adjust</h1>

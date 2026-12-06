@@ -1,7 +1,9 @@
 // src/pages/BuyBack.jsx
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { buybackAPI } from "../api/axios";
+import useEnterNavigation from '../hooks/useEnterNavigation';
+
 import "../styles/masterStyles.css";
 import "./BuyBack.css";
 
@@ -61,6 +63,8 @@ const emptySellForm = {
 // ══════════════════════════════════════════════════════════════
 export default function BuyBack() {
     const navigate = useNavigate();
+    const pageRef = useRef(null);
+    useEnterNavigation(pageRef);
 
     // ── Data states ──
     const [buybacks, setBuybacks] = useState([]);
@@ -265,7 +269,7 @@ export default function BuyBack() {
     // RENDER
     // ══════════════════════════════════════════════════════════════
     return (
-        <div className="ms-page">
+        <div  ref={pageRef} className="ms-page">
             {/* Toast */}
             {toast && (
                 <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>
@@ -274,7 +278,7 @@ export default function BuyBack() {
             {/* ── Page Header ──────────────────────────── */}
             <div className="ms-page-header">
                 <div className="ms-page-header-wrapper">
-                    
+
                     <button
                         className="ms-btn ms-btn-clear"
                         onClick={() => navigate("/")}
@@ -295,10 +299,10 @@ export default function BuyBack() {
                         </svg>
                     </button>
                     <div className="ms-page-title-wrapper">
-                    <h1 className="ms-page-title">Buy Back</h1>
-                    <p className="ms-page-subtitle" style={{ marginTop: 8 }}>
-                        Purchase used phones from sellers and track resale profit/loss
-                    </p>
+                        <h1 className="ms-page-title">Buy Back</h1>
+                        <p className="ms-page-subtitle" style={{ marginTop: 8 }}>
+                            Purchase used phones from sellers and track resale profit/loss
+                        </p>
                     </div>
                 </div>
                 <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
