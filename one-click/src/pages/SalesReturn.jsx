@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { saleReturnAPI, salesPersonAPI } from '../api/axios';
 import Saleslayout from '../components/Saleslayout';
 import useEnterNavigation from '../hooks/useEnterNavigation';
+import useDialog from '../hooks/useDialog';
 
 import '../styles/masterStyles.css';
 import './SalesReturn.css';
@@ -31,6 +32,7 @@ const REASONS = ['Product defective', 'Wrong item delivered', 'Customer changed 
 export default function SalesReturn() {
   const pageRef = useRef(null);
   useEnterNavigation(pageRef);
+  const { askConfirm, dialog } = useDialog();
   const [form, setForm] = useState(EMPTY_FORM);
   const [salesPersons, setSalesPersons] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -230,7 +232,12 @@ export default function SalesReturn() {
     if (items.every(it => !Number(it.returnQty))) return showToast('error', 'Enter a return quantity (or tick an IMEI) for at least one item');
     const isCreditBill = loadedSale.paymentType === 'Credit';
     if (isCreditBill && form.refundMode === 'Cash') {
-      const ok = window.confirm('This is a pay-later (Credit) bill. Cash refund is only allowed if the bill was already fully paid. Continue?');
+      const ok = await askConfirm({
+        title: 'Cash refund on a Credit bill?',
+        message: 'This bill was sold on credit (pay later). A cash refund is only allowed if the customer has already paid the bill in full.\n\nIf money is still due, save the return as a Credit Note instead — it reduces what they owe.',
+        confirmText: 'Refund cash',
+        cancelText: 'Go back',
+      });
       if (!ok) return;
     }
 
@@ -270,6 +277,7 @@ export default function SalesReturn() {
 
   return (
     <Saleslayout>
+      {dialog}
       {toast && <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>}
 
       <div ref={pageRef} className="ms-page">

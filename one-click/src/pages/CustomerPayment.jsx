@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { customerPaymentAPI } from '../api/axios';
 import { useLocation } from 'react-router-dom';
 import MasterLayout from '../components/MasterLayout';
+import useDialog from '../hooks/useDialog';
 import '../styles/masterStyles.css';
 import './CustomerPayment.css';
 
@@ -25,6 +26,7 @@ const newSplit = () => ({
 });
 
 export default function CustomerPayment() {
+  const { askText, dialog } = useDialog();
   const [search, setSearch] = useState('');
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -206,7 +208,15 @@ export default function CustomerPayment() {
   };
 
   const handleCancelPayment = async (id) => {
-    const reason = window.prompt('Reason for cancelling this payment?');
+    const reason = await askText({
+      title: 'Cancel this payment?',
+      message: 'The amount goes back onto the bill as unpaid, and a reversal entry is added to the customer ledger.',
+      label: 'Reason',
+      placeholder: 'e.g. Wrong amount entered',
+      confirmText: 'Cancel payment',
+      cancelText: 'Keep payment',
+      danger: true,
+    });
     if (!reason) return;
     setLoading(true);
     try {
@@ -219,6 +229,7 @@ export default function CustomerPayment() {
 
   return (
     <MasterLayout>
+      {dialog}
       {toast && <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>}
 
       <div className="ms-page">

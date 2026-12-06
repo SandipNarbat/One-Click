@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { saleAPI, customerAPI, salesPersonAPI, productAPI } from '../api/axios';
+import useDialog from '../hooks/useDialog';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import Saleslayout from '../components/Saleslayout';
 import TaxInvoicePrint from '../components/TaxInvoicePrint';
@@ -131,6 +132,7 @@ export default function SalesEntry() {
   const [salesPersons, setSalesPersons] = useState([]);
   const [products, setProducts] = useState([]);
   const [selected, setSelected] = useState(null);
+  const { askConfirm, dialog } = useDialog();
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
   const [openId, setOpenId] = useState('');
@@ -829,19 +831,22 @@ export default function SalesEntry() {
     return null;
   };
 
-  const confirmNewOnSharedNumber = () => {
+  const confirmNewOnSharedNumber = async () => {
     if (form.customerId || numberMatches.length === 0 || nameMatchesNumber || !form.customerName.trim()) return true;
-    return window.confirm(
-      `Mobile ${typedMobile} is already saved for: ${numberMatches.map(c => c.customerName).join(', ')}.\n\n` +
-      `Save "${form.customerName.trim()}" as a NEW customer on the same number?\n\n` +
-      `Press Cancel to go back and pick the existing customer instead.`
-    );
+    return askConfirm({
+      title: 'This mobile is already saved',
+      message:
+        `${typedMobile} belongs to: ${numberMatches.map(c => `${c.customerName} (${c.customerId})`).join(', ')}.\n\n` +
+        `Save "${form.customerName.trim()}" as a new customer on the same number?`,
+      confirmText: 'Save as new customer',
+      cancelText: 'Go back',
+    });
   };
 
   const handleCreate = async (status = 'SAVED') => {
     const custErr = validateCustomer(status);
     if (custErr) return showToast('error', custErr);
-    if (status !== 'HOLD' && !confirmNewOnSharedNumber()) return;
+    if (status !== 'HOLD' && !(await confirmNewOnSharedNumber())) return;
     if (items.length === 0) return showToast('error', 'Add at least one item to the list');
     if (items.some(it => !it.itemName.trim() || !it.price))
       return showToast('error', 'Fill Item Name and Price for every item');
@@ -866,7 +871,7 @@ export default function SalesEntry() {
     if (!selected) return showToast('error', 'Select a sale to update');
     const custErr = validateCustomer(selected.status === 'HOLD' ? 'HOLD' : 'SAVED');
     if (custErr) return showToast('error', custErr);
-    if (selected.status !== 'HOLD' && !confirmNewOnSharedNumber()) return;
+    if (selected.status !== 'HOLD' && !(await confirmNewOnSharedNumber())) return;
     if (items.length === 0) return showToast('error', 'Add at least one item to the list');
     if (items.some(it => !it.itemName.trim() || !it.price))
       return showToast('error', 'Fill Item Name and Price for every item');
@@ -884,7 +889,14 @@ export default function SalesEntry() {
 
   const handleDelete = async () => {
     if (!selected) return showToast('error', 'Select a sale to delete');
-    if (!window.confirm(`Delete invoice "${selected.invoiceNo}"? This releases any sold IMEIs/stock back to available.`)) return;
+    const ok = await askConfirm({
+      title: `Delete invoice ${selected.invoiceNo}?`,
+      message: 'Any sold IMEIs and stock on this bill go back to available. This cannot be undone.',
+      confirmText: 'Delete invoice',
+      cancelText: 'Keep it',
+      danger: true,
+    });
+    if (!ok) return;
     setLoading(true);
     try {
       await saleAPI.delete(selected.id);
@@ -1014,6 +1026,7 @@ export default function SalesEntry() {
 
   return (
     <Saleslayout>
+      {dialog}
       {toast && (
         <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>
       )}
