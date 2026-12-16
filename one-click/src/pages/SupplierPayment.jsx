@@ -260,7 +260,7 @@ useEffect(() => {
                 <path d="M19 12H5" />
                 <polyline points="12 19 5 12 12 5" />
               </svg>
-              <span>Back</span>
+              <span></span>
             </button>
 
             <div>

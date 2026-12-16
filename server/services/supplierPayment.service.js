@@ -46,7 +46,11 @@ function lte(a, b) {
  */
 function computeReturnsTotal(purchase) {
   const returns = purchase.purchaseReturns || [];
-  return sumMoney(returns.filter((r) => r.status !== 'CANCELLED').map((r) => r.netAmount));
+  const returnsTotal = sumMoney(returns.filter((r) => r.status !== 'CANCELLED').map((r) => r.netAmount));
+  // Price drops reduce what we owe on this bill (+), price increases raise it (−).
+  // Only POSTED vouchers are loaded (see PURCHASE_WITH_LIVE_BALANCE_INCLUDE).
+  const adjustments = sumMoney((purchase.priceAdjustmentItems || []).map((a) => a.payableChange));
+  return round2(returnsTotal + adjustments);
 }
 
 function computeLiveBalance(purchase) {
@@ -279,6 +283,7 @@ async function searchSuppliers(query) {
 
 const PURCHASE_WITH_LIVE_BALANCE_INCLUDE = {
   purchaseReturns: { select: { netAmount: true, status: true } },
+  priceAdjustmentItems: { where: { adjustment: { status: 'POSTED' } }, select: { payableChange: true } },
 };
 
 async function getSupplierOutstandingSummary(supplierId) {

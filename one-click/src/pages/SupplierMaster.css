@@ -1,7 +1,207 @@
 /* src/pages/SupplierMaster.css */
-.sm-id-cell {
-  color: #60a5fa;
+/* Layout: compact form on the left, searchable supplier list on the right.
+   Everything is scoped under .sm-page so other master pages are untouched. */
+
+.sm-page {
+  --sm-topbar: 68px;          /* height of the app's top bar; adjust if page scrolls or leaves a gap */
+  --sm-border: #e2e8f0;
+  --sm-line: #f1f5f9;
+  --sm-head-bg: #f8fafc;
+  --sm-text: #0f172a;
+  --sm-muted: #64748b;
+  --sm-accent: #2563eb;
+  --sm-accent-soft: #eff6ff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
 }
-.sm-name-cell {
+
+/* ── Header: less empty space ── */
+.sm-page .ms-page-header { margin-bottom: 0; padding-bottom: 0; }
+.sm-page .ms-page-title { margin: 0; }
+.sm-page .ms-page-subtitle { margin: 2px 0 0; }
+
+/* ── Two columns ── */
+.sm-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.sm-form-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* ── Form: tighter padding and gaps ── */
+.sm-page .sm-form-card { padding: 14px 16px; margin: 0; }
+.sm-page .ms-row { gap: 10px; margin-bottom: 10px; }
+.sm-page .ms-row.sm-last-row { margin-bottom: 0; }
+.sm-page .ms-field { margin-bottom: 0; gap: 4px; min-width: 0; }
+.sm-page .ms-field.sm-id-field { flex: 0 0 120px; }
+/* +91 box beside Mobile: same height as the inputs */
+.sm-page .ms-input-prefix-span { height: 34px; display: flex; align-items: center; box-sizing: border-box; }
+.sm-page .ms-label { margin-bottom: 3px; }
+.sm-page .ms-input,
+.sm-page .ms-select { height: 34px; padding-top: 6px; padding-bottom: 6px; box-sizing: border-box; }
+.sm-page .ms-textarea {
+  min-height: 0;
+  height: 34px;               /* same height as the State box beside it */
+  padding: 6px 10px;          /* same inner spacing as the other inputs */
+  font-size: 14px;            /* same text size as the other inputs */
+  font-family: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+.sm-page .ms-textarea:focus { height: 68px; }   /* grows while typing an address */
+.sm-page .ms-section-divider { margin: 4px 0 8px; }
+
+.sm-form-head { margin-bottom: 10px; font-size: 12.5px; }
+.sm-mode { color: var(--sm-muted); font-weight: 600; }
+.sm-mode-edit {
+  color: var(--sm-accent);
+  background: var(--sm-accent-soft);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+/* ── Buttons: allowed to wrap in the narrower column ── */
+.sm-page .ms-action-bar { margin: 0; padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+.sm-page .ms-action-left,
+.sm-page .ms-action-right { flex-wrap: wrap; gap: 6px; }
+
+/* ── In-page delete confirmation ── */
+.sm-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sm-confirm-btns { display: flex; gap: 6px; }
+
+/* ── Customer list ── */
+.sm-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #fff;
+  border: 1px solid var(--sm-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.sm-list-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--sm-border);
+}
+
+.sm-search-box { position: relative; flex: 1; min-width: 0; }
+.sm-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--sm-muted);
+  pointer-events: none;
+}
+.sm-page .ms-input.sm-search { width: 100%; padding-left: 30px; padding-right: 28px; }
+.sm-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--sm-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.sm-search-clear:hover { color: var(--sm-text); }
+
+.sm-count {
+  font-size: 12px;
+  color: var(--sm-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-table-wrap { flex: 1; min-height: 220px; overflow: auto; }
+
+.sm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sm-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sm-head-bg);
+  text-align: left;
+  font-size: 11.5px;
   font-weight: 600;
+  color: #475569;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--sm-border);
+  white-space: nowrap;
+}
+.sm-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--sm-line);
+  color: var(--sm-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+.sm-table tbody tr { cursor: pointer; }
+.sm-table tbody tr:hover td { background: var(--sm-head-bg); }
+.sm-table tbody tr.sm-active td { background: #f1f5f9; }
+.sm-table tbody tr.sm-selected td { background: var(--sm-accent-soft); }
+.sm-table tbody tr.sm-selected td:first-child { box-shadow: inset 3px 0 0 var(--sm-accent); }
+
+.sm-id-cell { color: var(--sm-accent); font-weight: 600; }
+.sm-name-cell { font-weight: 600; }
+.sm-muted { color: #94a3b8; }
+
+.sm-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--sm-muted);
+  font-size: 13px;
+}
+
+/* ── One screen on desktop: only the list (and the form, if needed) scroll inside ── */
+/* The exact height is set by the page itself (fitRef in SupplierMaster.jsx);
+   this calc() is only the starting value before it measures. */
+@media (min-width: 1100px) {
+  .ms-page.sm-page {
+    height: calc(100vh - var(--sm-topbar));
+    overflow: hidden;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .sm-body { flex: 1; min-height: 0; }
+  .sm-form-col { min-height: 0; overflow-y: auto; }
+  .sm-list { min-height: 0; }
+  .sm-table-wrap { min-height: 0; }   /* no fixed minimum, so the list never pushes the page taller */
+}
+
+/* ── Smaller screens: list goes below the form ── */
+@media (max-width: 1099px) {
+  .sm-body { grid-template-columns: 1fr; }
+  .sm-table-wrap { max-height: 420px; }
 }

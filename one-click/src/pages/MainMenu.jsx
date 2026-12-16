@@ -182,8 +182,8 @@ const modules = [
     color: '#f687b3',
   },
   {
-    id: 'online-stock',
-    label: 'Online Stock Taking',
+    id: 'scheme-tracker',
+    label: 'Scheme Tracker',
     icon: (
       <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
@@ -191,7 +191,7 @@ const modules = [
         <path d="M3 17h7M3 21h7M7 14v7"/>
       </svg>
     ),
-    route: '/online-stock',
+    route: '/scheme-tracker',
     color: '#7c6ff7',
   },
   {

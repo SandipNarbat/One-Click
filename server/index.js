@@ -13,12 +13,9 @@ const app = express();
 const rootDir = path.resolve(__dirname, '..');
 const schemaPath = path.join(rootDir, 'prisma', 'schema.prisma');
 
-// Use the existing DATABASE_URL if configured.
-// Otherwise, use the project's default SQLite database.
 if (!process.env.DATABASE_URL) {
     process.env.DATABASE_URL = 'file:./prisma/local.db';
 
-    // Create the database directory if it doesn't exist.
     fs.mkdirSync(
         path.join(rootDir, 'prisma', 'prisma'),
         { recursive: true }
@@ -72,12 +69,12 @@ function syncDatabaseSchema() {
 // Do not start the application if database synchronization fails.
 syncDatabaseSchema();
 
-// ── Middleware ─────────────────────────────
+// ── Middleware ──
 
 app.use(cors());
 app.use(express.json());
 
-// ── Routes ─────────────────────────────────
+// ── Existing routes ──
 
 app.use('/api/suppliers', require('./routes/supplier'));
 app.use('/api/customers', require('./routes/customer'));
@@ -88,6 +85,15 @@ app.use('/api/servicecenters', require('./routes/servicecenter'));
 
 app.use('/api/doa', require('./routes/doa'));
 app.use('/api/pricedrop', require('./routes/pricedrop'));
+
+// ── New Khetlosys routes ──
+
+app.use('/api/price-adjustments', require('./routes/priceAdjustment.route'));
+app.use('/api/doa-replacements', require('./routes/doaReplacement.route'));
+app.use('/api/schemes', require('./routes/scheme.route'));
+
+// ── Remaining existing routes ──
+
 app.use('/api/change', require('./routes/change'));
 app.use('/api/report', require('./routes/report'));
 app.use('/api/purchases', require('./routes/purchase.route'));
@@ -103,7 +109,7 @@ app.use('/api/payment-reminder', require('./routes/paymentReminder.route'));
 app.use('/api/sale-returns', require('./routes/saleReturn.route'));
 app.use('/api/company', require('./routes/company.route'));
 
-// ── Health check ───────────────────────────
+// ── Health check ──
 
 app.get('/api/health', (req, res) => {
     res.json({
@@ -112,7 +118,7 @@ app.get('/api/health', (req, res) => {
     });
 });
 
-// ── Error handler ───────────────────────────
+// ── Error handler ──
 
 app.use((err, req, res, next) => {
     console.error(err.stack);
@@ -122,7 +128,7 @@ app.use((err, req, res, next) => {
     });
 });
 
-// ── Start server ────────────────────────────
+// ── Start server ──
 
 const PORT = process.env.PORT || 5000;
 

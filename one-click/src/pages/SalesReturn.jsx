@@ -2,7 +2,7 @@
 import { useState,useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { saleReturnAPI, salesPersonAPI } from '../api/axios';
-import Saleslayout from '../components/Saleslayout';
+// import Saleslayout from '../components/Saleslayout';
 import useEnterNavigation from '../hooks/useEnterNavigation';
 import useDialog from '../hooks/useDialog';
 
@@ -276,7 +276,7 @@ export default function SalesReturn() {
   }, [items, loadedSale, form]);
 
   return (
-    <Saleslayout>
+    <>
       {dialog}
       {toast && <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>}
 
@@ -284,6 +284,19 @@ export default function SalesReturn() {
 
         {/* ── Page Header ───────────────────────── */}
         <div className="ms-page-header">
+            <button
+              type="button"
+              className="sp-back-btn"
+              onClick={() => window.history.back()}
+              aria-label="Go back"
+              title="Go back"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H5" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+              <span></span>
+            </button>
           <div>
             <h1 className="ms-page-title">Sales Return</h1>
             <p className="se-page-subtitle">
@@ -568,6 +581,6 @@ export default function SalesReturn() {
 
         </div>
       </div>
-    </Saleslayout>
+    </>
   );
 }
