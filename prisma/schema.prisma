@@ -28,6 +28,8 @@ model Supplier {
   purchase         Purchase[]
   supplierLedgers  SupplierLedger[]
   supplierPayments SupplierPayment[]
+  creditDays       Int? // days allowed to pay a bill; due date = invoice date + this (null = not set)
+  priceAdjustments PriceAdjustment[]
 
   @@map("suppliers")
 }
@@ -235,6 +237,7 @@ model Sale {
   saleItems       SaleItem[]
   saleReturns     SaleReturn[]
   financeReceipts FinanceReceipt[]
+  doaReplacements DoaReplacement[]
   followUps       PaymentFollowUp[]
 
   @@map("sales")
@@ -296,6 +299,7 @@ model SaleIMEI {
   createdAt DateTime @default(now())
 
   returnRecords SaleReturnIMEI[]
+  doaReplacements DoaReplacement[]
 
   @@map("sale_imeis")
 }
@@ -328,6 +332,7 @@ model Purchase {
   purchaseItems   PurchaseItem[]
   supplier        Supplier              @relation(fields: [supplierId], references: [id])
   paymentItems    SupplierPaymentItem[]
+  priceAdjustmentItems PriceAdjustmentItem[]
 
   @@map("purchases")
 }
@@ -365,6 +370,8 @@ model PurchaseItem {
   imeis           PurchaseIMEI[]
   product         Product?             @relation(fields: [productId], references: [id])
   purchase        Purchase             @relation(fields: [purchaseId], references: [id])
+  priceAdjustmentItems PriceAdjustmentItem[]
+  salePriceChanges     SalePriceChange[]
 
   // @@map("sale_items")
   @@map("purchase_items")
@@ -381,6 +388,9 @@ model PurchaseIMEI {
   purchaseItem PurchaseItem         @relation(fields: [purchaseItemId], references: [id])
   returnImeis  PurchaseReturnIMEI[]
   saleImeis    SaleIMEI[]
+  priceAdjustmentItems PriceAdjustmentItem[]
+  doaAsOld     DoaReplacement[] @relation("DoaOldImei")
+  doaAsNew     DoaReplacement[] @relation("DoaNewImei")
 
   trackingType TrackingType @default(IMEI)
 
@@ -471,6 +481,8 @@ enum LedgerVoucherType {
   PURCHASE_RETURN
   PAYMENT
   PAYMENT_REVERSAL
+  PRICE_ADJUSTMENT          // price drop (debit) / price increase (credit) from the supplier
+  PRICE_ADJUSTMENT_REVERSAL // posted when a price adjustment is cancelled
 }
 
 enum TrackingType {
@@ -829,20 +841,20 @@ model Company {
 // ---------------------------------------------------------
 
 model CustomerPayment {
-  id           Int                    @id @default(autoincrement())
-  voucherNo    String                 @unique
+  id           Int       @id @default(autoincrement())
+  voucherNo    String    @unique
   paymentDate  DateTime
   customerId   Int
-  customer     Customer               @relation(fields: [customerId], references: [id])
+  customer     Customer  @relation(fields: [customerId], references: [id])
   remarks      String?
   totalAmount  Float
-  status       String                 @default("ACTIVE") // ACTIVE | CANCELLED
+  status       String    @default("ACTIVE") // ACTIVE | CANCELLED
   cancelledAt  DateTime?
   cancelReason String?
   items        CustomerPaymentItem[]
   splits       CustomerPaymentSplit[]
-  createdAt    DateTime               @default(now())
-  updatedAt    DateTime               @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([customerId])
   @@index([paymentDate])
@@ -866,7 +878,7 @@ model CustomerPaymentSplit {
   id              Int             @id @default(autoincrement())
   paymentId       Int
   payment         CustomerPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  mode            String // CASH | UPI | BANK | CHEQUE | CARD
+  mode            String          // CASH | UPI | BANK | CHEQUE | CARD
   amount          Float
   bankName        String?
   transactionNo   String?
@@ -883,7 +895,7 @@ model CustomerLedger {
   customer    Customer @relation(fields: [customerId], references: [id])
   date        DateTime
   voucherNo   String
-  voucherType String // SALE | SALE_RECEIPT | PAYMENT | PAYMENT_REVERSAL | SALE_RETURN | SALE_REFUND
+  voucherType String   // SALE | SALE_RECEIPT | PAYMENT | PAYMENT_REVERSAL | SALE_RETURN | SALE_REFUND
   referenceId Int
   debit       Float    @default(0)
   credit      Float    @default(0)
@@ -908,8 +920,8 @@ model FinanceReceipt {
   sale        Sale     @relation(fields: [saleId], references: [id])
   receiptDate DateTime
   amount      Float
-  mode        String // NEFT | RTGS | IMPS | UPI | CHEQUE | CASH
-  referenceNo String? // UTR / cheque no.
+  mode        String   // NEFT | RTGS | IMPS | UPI | CHEQUE | CASH
+  referenceNo String?  // UTR / cheque no.
   remarks     String?
   createdAt   DateTime @default(now())
 
@@ -925,20 +937,299 @@ model FinanceReceipt {
 // ---------------------------------------------------------
 model PaymentFollowUp {
   id               Int       @id @default(autoincrement())
-  kind             String // CUSTOMER | FINANCE
+  kind             String    // CUSTOMER | FINANCE | SUPPLIER
   saleId           Int?
   sale             Sale?     @relation(fields: [saleId], references: [id])
   customerId       Int?
+  supplierId       Int?
   financeName      String?
   followUpDate     DateTime  @default(now())
-  channel          String // WHATSAPP | CALL | VISIT | OTHER
+  channel          String    // WHATSAPP | CALL | VISIT | OTHER
   note             String?
   nextFollowUpDate DateTime?
   createdAt        DateTime  @default(now())
 
   @@index([saleId])
   @@index([customerId])
+  @@index([supplierId])
   @@index([financeName])
   @@index([nextFollowUpDate])
   @@map("payment_follow_ups")
+}
+
+// ---------------------------------------------------------
+// SCHEMES — company volume-slab incentive schemes (e.g. Samsung RISE).
+// Units are counted live from sales bills in the scheme period; nothing
+// here stores sales. A scheme = slabs × categories → payout per cell.
+// ---------------------------------------------------------
+model Scheme {
+  id                  Int      @id @default(autoincrement())
+  brand               String   // matched against SaleItem.brand (case ignored)
+  name                String
+  fromDate            DateTime
+  toDate              DateTime
+  notes               String?
+  // Gate condition (e.g. "volume >= 100% of Q1 avg"): the company decides
+  // it, so the user ticks whether it was met. Missed → payout × missed %.
+  gateEnabled         Boolean  @default(false)
+  gateText            String?
+  gateFromQty         Int?     // gate only applies at/after this many units (e.g. 20)
+  gateAchieved        Boolean  @default(false)
+  gateMissedPayoutPct Float    @default(80)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  slabs       SchemeSlab[]
+  categories  SchemeCategory[]
+  modelPrices SchemeModelPrice[]
+
+  @@index([brand])
+  @@index([fromDate, toDate])
+  @@map("schemes")
+}
+
+model SchemeSlab {
+  id        Int            @id @default(autoincrement())
+  schemeId  Int
+  scheme    Scheme         @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  sortOrder Int
+  minQty    Int
+  maxQty    Int?           // null = "and above"
+  payouts   SchemePayout[]
+
+  @@index([schemeId])
+  @@map("scheme_slabs")
+}
+
+model SchemeCategory {
+  id            Int            @id @default(autoincrement())
+  schemeId      Int
+  scheme        Scheme         @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  sortOrder     Int
+  name          String         // e.g. "A36 | A37 | A56 | A57"
+  models        String         // comma-separated model keys: "A36, A37, A56, A57"
+  countsForSlab Boolean        @default(true) // false for e.g. Tabs / flat-% lines
+  payouts       SchemePayout[]
+
+  @@index([schemeId])
+  @@map("scheme_categories")
+}
+
+model SchemePayout {
+  id         Int            @id @default(autoincrement())
+  categoryId Int
+  category   SchemeCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  slabId     Int
+  slab       SchemeSlab     @relation(fields: [slabId], references: [id], onDelete: Cascade)
+  payoutType String         // FIXED (₹ per unit) | PERCENT (% of base price)
+  value      Float
+
+  @@unique([categoryId, slabId])
+  @@map("scheme_payouts")
+}
+
+// Base price (usually DP) per model for PERCENT payouts — per scheme,
+// because DP changes from one scheme period to the next.
+model SchemeModelPrice {
+  id        Int    @id @default(autoincrement())
+  schemeId  Int
+  scheme    Scheme @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  model     String // exactly as on the sale item, e.g. "A17 6/128"
+  basePrice Float
+  label     String @default("DP")
+
+  @@unique([schemeId, model])
+  @@map("scheme_model_prices")
+}
+
+// ---------------------------------------------------------
+// PRICE ADJUSTMENT (price drop / price increase / selling price change)
+// ---------------------------------------------------------
+// One voucher = one supplier + one model. The original purchase bill is
+// never edited: the drop/increase is stored per IMEI here, and
+//   * current cost of an IMEI  = purchaseRate + SUM(costChange of POSTED items)
+//   * bill balance             = netAmount − returns − SUM(payableChange) − paid
+// Cancelling a voucher (status CANCELLED) undoes both automatically, and a
+// reversal line is posted to the supplier ledger — nothing is deleted.
+model PriceAdjustment {
+  id             Int       @id @default(autoincrement())
+  voucherNo      String    @unique // PA-YYMM-0001
+  kind           String // PRICE_DROP | PRICE_INCREASE | SALE_PRICE
+  adjustmentDate DateTime
+  effectiveDate  DateTime? // stock held on this date is eligible (price drop / increase)
+
+  supplierId Int?
+  supplier   Supplier? @relation(fields: [supplierId], references: [id])
+  brand      String?
+  model      String
+
+  perUnit Float @default(0) // taxable amount per piece (ex-GST); 0 for SALE_PRICE
+
+  // Supplier's document — kept separate from our voucherNo
+  docType   String    @default("PENDING") // GST_NOTE | COMMERCIAL_NOTE | PENDING
+  docNo     String?
+  docDate   DateTime?
+  docAmount Float?
+
+  taxable Float @default(0)
+  cgst    Float @default(0)
+  sgst    Float @default(0)
+  igst    Float @default(0)
+  total   Float @default(0) // what the supplier ledger moves by
+
+  newSalePrice Float? // optional: selling price set for the unsold pieces
+  remarks      String?
+
+  status       String    @default("POSTED") // POSTED | CANCELLED
+  cancelledAt  DateTime?
+  cancelReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items        PriceAdjustmentItem[]
+  priceChanges SalePriceChange[]
+  logs         PriceAdjustmentLog[]
+
+  @@index([supplierId])
+  @@index([adjustmentDate])
+  @@map("price_adjustments")
+}
+
+model PriceAdjustmentItem {
+  id           Int             @id @default(autoincrement())
+  adjustmentId Int
+  adjustment   PriceAdjustment @relation(fields: [adjustmentId], references: [id])
+
+  purchaseImeiId Int
+  purchaseImei   PurchaseIMEI @relation(fields: [purchaseImeiId], references: [id])
+  purchaseItemId Int
+  purchaseItem   PurchaseItem @relation(fields: [purchaseItemId], references: [id])
+  purchaseId     Int
+  purchase       Purchase     @relation(fields: [purchaseId], references: [id])
+
+  trackingNumber String
+  stockState     String // IN_STOCK | SOLD_AFTER (sold after the effective date)
+
+  oldCost           Float // ex-GST cost before this voucher
+  costChange        Float // signed: −1000 for a drop, +500 for an increase
+  costChangeInclTax Float // signed, incl. GST when it is a GST note
+  cgst              Float @default(0)
+  sgst              Float @default(0)
+  igst              Float @default(0)
+  payableChange     Float // signed: + reduces what we owe this bill, − raises it
+
+  createdAt DateTime @default(now())
+
+  @@index([purchaseImeiId])
+  @@index([purchaseId])
+  @@map("price_adjustment_items")
+}
+
+// Selling price (MOP) changes made by a voucher, so they can be undone
+model SalePriceChange {
+  id             Int             @id @default(autoincrement())
+  adjustmentId   Int
+  adjustment     PriceAdjustment @relation(fields: [adjustmentId], references: [id])
+  purchaseItemId Int
+  purchaseItem   PurchaseItem    @relation(fields: [purchaseItemId], references: [id])
+  oldSalePrice   Float?
+  newSalePrice   Float
+  unsoldQty      Int             @default(0)
+  createdAt      DateTime        @default(now())
+
+  @@map("sale_price_changes")
+}
+
+// Audit trail: created, document updated, cancelled
+model PriceAdjustmentLog {
+  id           Int             @id @default(autoincrement())
+  adjustmentId Int
+  adjustment   PriceAdjustment @relation(fields: [adjustmentId], references: [id])
+  action       String // CREATED | DOCUMENT_UPDATED | CANCELLED
+  detail       String?
+  createdAt    DateTime        @default(now())
+
+  @@map("price_adjustment_logs")
+}
+
+// ---------------------------------------------------------
+// DOA REPLACEMENT (customer brings back a dead phone; same model given)
+// ---------------------------------------------------------
+// Status: RECEIVED (phone taken, waiting for the service centre)
+//       → REPLACED (new phone given) | REJECTED (not DOA, phone handed back)
+//       | CANCELLED (entered by mistake; everything reversed)
+// On REPLACED the sale's IMEI line moves to the new phone, so Sales Return,
+// finance and the next claim find the phone the customer actually holds.
+// The old → new IMEI history lives here permanently (oldImei / newImei).
+// The defective phone gets PurchaseIMEI.status "doa": Counter Sale can't sell
+// it, Purchase Return can send it back to the distributor.
+model DoaReplacement {
+  id     Int    @id @default(autoincrement())
+  memoNo String @unique // DOA-YYMM-0001
+  status String @default("RECEIVED") // RECEIVED | REPLACED | REJECTED | CANCELLED
+
+  // Original sale (snapshot kept even if the sale is later deleted)
+  saleId         Int?
+  sale           Sale?     @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  saleImeiId     Int?
+  saleImei       SaleIMEI? @relation(fields: [saleImeiId], references: [id], onDelete: SetNull)
+  invoiceNo      String
+  invoiceDate    DateTime
+  customerName   String
+  customerMobile String?
+  brand          String?
+  model          String
+  salePrice      Float?
+
+  oldPurchaseImeiId Int?
+  oldPurchaseImei   PurchaseIMEI? @relation("DoaOldImei", fields: [oldPurchaseImeiId], references: [id], onDelete: SetNull)
+  oldImei           String
+  newPurchaseImeiId Int?
+  newPurchaseImei   PurchaseIMEI? @relation("DoaNewImei", fields: [newPurchaseImeiId], references: [id], onDelete: SetNull)
+  newImei           String?
+
+  receivedDate DateTime
+  replacedDate DateTime?
+  defect       String // e.g. "Dead / no power"
+  details      String? // customer complaint in their words
+  condition    String? // physical condition when received
+
+  // Service centre DOA certificate
+  certNo        String?
+  certDate      DateTime?
+  serviceCentre String?
+
+  // Finance company (from the sale) — they must be told about the new IMEI
+  financeName       String?
+  financeDocNo      String?
+  financeUpdateDue  Boolean   @default(false)
+  financeUpdated    Boolean   @default(false)
+  financeUpdatedOn  DateTime?
+  financeRef        String?
+
+  remarks     String?
+  closeReason String? // reason for REJECTED / CANCELLED
+  closedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  logs      DoaLog[]
+
+  @@index([oldImei])
+  @@index([newImei])
+  @@index([status])
+  @@map("doa_replacements")
+}
+
+model DoaLog {
+  id     Int            @id @default(autoincrement())
+  doaId  Int
+  doa    DoaReplacement @relation(fields: [doaId], references: [id], onDelete: Cascade)
+  action String // RECEIVED | REPLACED | REJECTED | CANCELLED | FINANCE_UPDATED | DETAILS_UPDATED
+  detail String?
+  createdAt DateTime @default(now())
+
+  @@map("doa_logs")
 }

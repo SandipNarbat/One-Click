@@ -1,0 +1,16 @@
+/* src/pages/DoaReplacement.css — extras on top of PriceAdjustment.css (shared pa-* layout) */
+.dr-scan { display: flex; gap: 8px; align-items: flex-end; flex: 2 1 320px; }
+.dr-scan .pa-field { flex: 1; }
+.dr-scan input { height: 40px; font-size: 17px; font-weight: 700; letter-spacing: .02em; }
+.dr-card { padding: 12px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-size: 13px; }
+.dr-card dt { color: var(--pa-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.dr-card dd { margin: 0 0 4px; font-weight: 600; }
+.dr-section { padding: 10px 16px; border-top: 1px solid var(--pa-line-2); display: flex; flex-direction: column; gap: 8px; }
+.dr-section-title { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--pa-muted); }
+.dr-ok { color: var(--pa-good); font-weight: 700; }
+.dr-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.dr-chip { border: 1px solid var(--pa-line); background: var(--pa-bg); border-radius: 9px; padding: 6px 12px; display: flex; flex-direction: column; min-width: 110px; cursor: pointer; text-align: left; color: var(--pa-text); }
+.dr-chip span:first-child { font-size: 11px; color: var(--pa-muted); font-weight: 600; }
+.dr-chip span:last-child { font-size: 16px; font-weight: 700; }
+.dr-chip-on { border-color: var(--pa-accent); background: var(--pa-accent-soft); }
+.dr-chip-warn span:last-child { color: var(--pa-warn); }

@@ -1,0 +1,230 @@
+/* src/styles/masterList.css
+   The ONE stylesheet for every master page (Customer, Supplier, Product,
+   Sales Person…): compact form on the left, searchable list on the right,
+   one screen tall (height set by useFitScreen in hooks/useMasterPage.js).
+   Use with: <div ref={fitRef} className="ms-page ml-page"> ... */
+
+.ml-page {
+  --ml-topbar: 68px;          /* height of the app's top bar; adjust if page scrolls or leaves a gap */
+  --ml-border: #e2e8f0;
+  --ml-line: #f1f5f9;
+  --ml-head-bg: #f8fafc;
+  --ml-text: #0f172a;
+  --ml-muted: #64748b;
+  --ml-accent: #2563eb;
+  --ml-accent-soft: #eff6ff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+/* ── Header: less empty space ── */
+.ml-page .ms-page-header { margin-bottom: 0; padding-bottom: 0; }
+.ml-page .ms-page-title { margin: 0; }
+.ml-page .ms-page-subtitle { margin: 2px 0 0; }
+
+/* ── Two columns ── */
+.ml-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.ml-form-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* ── Form: tighter padding and gaps ── */
+.ml-page .ml-form-card { padding: 14px 16px; margin: 0; }
+.ml-page .ms-row { gap: 10px; margin-bottom: 10px; }
+.ml-page .ms-row.ml-last-row { margin-bottom: 0; }
+.ml-page .ms-field { margin-bottom: 0; gap: 4px; min-width: 0; }
+.ml-page .ms-field.ml-id-field { flex: 0 0 120px; }
+.ml-page .ms-field.ml-small-field { flex: 0 0 110px; }
+/* "+91" box beside a mobile field: same height as the inputs */
+.ml-page .ms-input-prefix-span { height: 34px; display: flex; align-items: center; box-sizing: border-box; }
+.ml-page .ms-label { margin-bottom: 3px; }
+.ml-page .ms-input,
+.ml-page .ms-select { height: 34px; padding-top: 6px; padding-bottom: 6px; box-sizing: border-box; }
+.ml-page .ms-textarea {
+  min-height: 0;
+  height: 34px;               /* same height as the State box beside it */
+  padding: 6px 10px;          /* same inner spacing as the other inputs */
+  font-size: 14px;            /* same text size as the other inputs */
+  font-family: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+.ml-page .ms-textarea:focus { height: 68px; }   /* grows while typing an address */
+.ml-page .ms-section-divider { margin: 4px 0 8px; }
+
+.ml-form-head { margin-bottom: 10px; font-size: 12.5px; }
+.ml-mode { color: var(--ml-muted); font-weight: 600; }
+.ml-mode-edit {
+  color: var(--ml-accent);
+  background: var(--ml-accent-soft);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+/* ── Buttons: allowed to wrap in the narrower column ── */
+.ml-page .ms-action-bar { margin: 0; padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+.ml-page .ms-action-left,
+.ml-page .ms-action-right { flex-wrap: wrap; gap: 6px; }
+
+/* ── In-page delete confirmation ── */
+.ml-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.ml-confirm-btns { display: flex; gap: 6px; }
+
+/* Amber variant: "you have unsaved details" */
+.ml-confirm.ml-confirm-warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+/* ── List ── */
+.ml-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #fff;
+  border: 1px solid var(--ml-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ml-list-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ml-border);
+}
+
+.ml-search-box { position: relative; flex: 1; min-width: 0; }
+.ml-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ml-muted);
+  pointer-events: none;
+}
+.ml-page .ms-input.ml-search { width: 100%; padding-left: 30px; padding-right: 28px; }
+.ml-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--ml-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.ml-search-clear:hover { color: var(--ml-text); }
+
+.ml-count {
+  font-size: 12px;
+  color: var(--ml-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-table-wrap { flex: 1; min-height: 220px; overflow: auto; }
+
+.ml-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ml-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ml-head-bg);
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ml-border);
+  white-space: nowrap;
+}
+.ml-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--ml-line);
+  color: var(--ml-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+.ml-table tbody tr { cursor: pointer; }
+.ml-table tbody tr:hover td { background: var(--ml-head-bg); }
+.ml-table tbody tr.ml-active td { background: #f1f5f9; }
+.ml-table tbody tr.ml-selected td { background: var(--ml-accent-soft); }
+.ml-table tbody tr.ml-selected td:first-child { box-shadow: inset 3px 0 0 var(--ml-accent); }
+
+.ml-id { color: var(--ml-accent); font-weight: 600; }
+.ml-name { font-weight: 600; }
+
+/* Yes / No pill (e.g. Sales Person "Visible") */
+.ml-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.ml-pill-yes { background: #dcfce7; color: #166534; }
+.ml-pill-no  { background: #fee2e2; color: #991b1b; }
+.ml-muted { color: #94a3b8; }
+.ml-table th.ml-num,
+.ml-table td.ml-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.ml-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--ml-muted);
+  font-size: 13px;
+}
+
+/* ── One screen on desktop: only the list (and the form, if needed) scroll inside ── */
+/* The exact height is set by the page itself (useFitScreen hook);
+   this calc() is only the starting value before it measures. */
+@media (min-width: 1100px) {
+  .ms-page.ml-page {
+    height: calc(100vh - var(--ml-topbar));
+    overflow: hidden;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .ml-body { flex: 1; min-height: 0; }
+  .ml-form-col { min-height: 0; overflow-y: auto; }
+  .ml-list { min-height: 0; }
+  .ml-table-wrap { min-height: 0; }   /* no fixed minimum, so the list never pushes the page taller */
+}
+
+/* ── Smaller screens: list goes below the form ── */
+@media (max-width: 1099px) {
+  .ml-body { grid-template-columns: 1fr; }
+  .ml-table-wrap { max-height: 420px; }
+}

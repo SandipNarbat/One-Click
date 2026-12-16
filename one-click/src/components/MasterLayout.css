@@ -2,6 +2,10 @@
 
 .ml-shell {
   display: flex;
+  /* Fallback only. MasterLayout.jsx measures the real space between the top
+     bar and the footer and sets min-height to exactly that, so the layout is
+     never taller than the screen (the old fixed 56px assumed a smaller top bar
+     and no footer, which forced a scrollbar on every master page). */
   min-height: calc(100vh - 56px);
   background: var(--bg-shell);
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
@@ -104,6 +108,7 @@
 
 .ml-content {
   flex: 1;
+  min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--bg-shell);

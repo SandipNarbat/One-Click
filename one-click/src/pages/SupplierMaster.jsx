@@ -1,11 +1,12 @@
 // src/pages/SupplierMaster.jsx
-import { useState,useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { supplierAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import MasterLayout from '../components/MasterLayout';
 import useEnterNavigation from '../hooks/useEnterNavigation';
+import { useFitScreen, useListSearch, useUnsavedGuard, matchQuery } from '../hooks/useMasterPage';
 import '../styles/masterStyles.css';
-import './SupplierMaster.css';
+import '../styles/masterList.css';
 import './PrintReport.css';
 
 const INDIAN_STATES = [
@@ -25,17 +26,26 @@ const EMPTY_FORM = {
 
 const DRAFT_KEY = 'supplier-master';
 
+// Search: name, ID, contact person, email, address, state, GST, PAN; numbers also match phones / Aadhar
+const matchSupplier = (s, q) => matchQuery(q,
+  [s.supplierName, s.supplierId, s.contactPerson, s.email, s.address, s.state, s.gstTin, s.panNo],
+  [s.mobile, s.landline, s.aadharNo]);
+
 export default function SupplierMaster() {
   const pageRef = useRef(null);
   useEnterNavigation(pageRef);
   const [form,       setForm]       = useState(() => { const d = readDraft(DRAFT_KEY); return d ? { ...EMPTY_FORM, ...d } : EMPTY_FORM; });
+  const unsaved = useUnsavedGuard(form, EMPTY_FORM);   // warns before a row click wipes typing
   const [hasDraft]                 = useState(() => !!readDraft(DRAFT_KEY));
   const [suppliers,  setSuppliers]  = useState([]);
   const [selected,   setSelected]   = useState(null);
   const [nextId,     setNextId]     = useState('SUP-0001');
   const [loading,    setLoading]    = useState(false);
   const [toast,      setToast]      = useState(null);
-  const [search,     setSearch]     = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false); // in-page confirm, no browser popup
+  const fitRef = useRef(null);   // the page box that must fit the screen
+  useFitScreen(fitRef);
+
   const today = new Date().toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric'
   }).replace(/ /g, '/');
@@ -65,17 +75,20 @@ export default function SupplierMaster() {
 
   const handleSelect = (s) => {
     clearDraft(DRAFT_KEY);
+    setConfirmDelete(false);
     setSelected(s);
-    setForm({
+    const next = {
       supplierName:  s.supplierName  || '', contactPerson: s.contactPerson || '',
       email:         s.email         || '', mobile:        s.mobile        || '',
       landline:      s.landline      || '', address:       s.address       || '',
       state:         s.state         || '', gstTin:        s.gstTin        || '',
       aadharNo:      s.aadharNo      || '', panNo:         s.panNo         || '',
-    });
+    };
+    setForm(next);
+    unsaved.setBaseline(next);
   };
 
-  const handleClear = () => { clearDraft(DRAFT_KEY); setForm(EMPTY_FORM); setSelected(null); };
+  const handleClear = () => { clearDraft(DRAFT_KEY); setForm(EMPTY_FORM); setSelected(null); setConfirmDelete(false); unsaved.reset(EMPTY_FORM); };
 
   const handleAdd = async () => {
     if (!form.supplierName.trim()) return showToast('error', 'Supplier name is required');
@@ -99,9 +112,15 @@ export default function SupplierMaster() {
     finally { setLoading(false); }
   };
 
-  const handleDelete = async () => {
+  // Step 1: ask inside the page (browser confirm() can't be used offline)
+  const handleDelete = () => {
     if (!selected) return showToast('error', 'Select a supplier to delete');
-    if (!window.confirm(`Delete "${selected.supplierName}"?`)) return;
+    setConfirmDelete(true);
+  };
+
+  // Step 2: user pressed "Yes, delete"
+  const doDelete = async () => {
+    setConfirmDelete(false);
     setLoading(true);
     try {
       await supplierAPI.delete(selected.id);
@@ -111,10 +130,14 @@ export default function SupplierMaster() {
     finally { setLoading(false); }
   };
 
-  const filtered = suppliers.filter(s =>
-    s.supplierName.toLowerCase().includes(search.toLowerCase()) ||
-    s.supplierId.toLowerCase().includes(search.toLowerCase())
-  );
+  // Opening a record from the list: ask first if the form has unsaved typing
+  const openRecord = (rec) => {
+    if (rec.id === selected?.id) return;          // already open
+    unsaved.guard(rec, handleSelect);
+  };
+
+  const { search, setSearch, q, filtered, activeIdx, listRef, handleSearchKey }
+    = useListSearch(suppliers, matchSupplier, openRecord);
 
   return (
     <MasterLayout>
@@ -123,7 +146,7 @@ export default function SupplierMaster() {
           {toast.msg}
         </div>
       )}
-      <div  ref={pageRef} className="ms-page">
+      <div ref={fitRef} className="ms-page ml-page">
         <div className="ms-page-header">
           <div>
             <h1 className="ms-page-title">Supplier Master</h1>
@@ -135,162 +158,229 @@ export default function SupplierMaster() {
           </div>
         </div>
 
-        <div className="ms-form-card">
-          {/* ID + Name */}
-          <div className="ms-row">
-            <div className="ms-field">
-              <label className="ms-label">SUPPLIER ID</label>
-              <input className="ms-input ms-input-disabled"
-                value={selected ? selected.supplierId : nextId} readOnly />
-            </div>
-            <div className="ms-field flex-2">
-              <label className="ms-label">SUPPLIER NAME</label>
-              <input className="ms-input" name="supplierName" value={form.supplierName}
-                onChange={handleChange} placeholder="Select or type supplier name..." list="supplier-list" />
-              <datalist id="supplier-list">
-                {suppliers.map(s => <option key={s.id} value={s.supplierName} />)}
-              </datalist>
-            </div>
-          </div>
+        <div className="ml-body">
+          {/* ── Left: form + buttons (Enter navigation stays inside this block) ── */}
+          <div ref={pageRef} className="ml-form-col">
+            <div className="ms-form-card ml-form-card">
+              <div className="ml-form-head">
+                {selected
+                  ? <span className="ml-mode ml-mode-edit">Editing {selected.supplierId} · {selected.supplierName}</span>
+                  : <span className="ml-mode">New supplier</span>}
+              </div>
 
-          {/* Contact */}
-          <div className="ms-row">
-            <div className="ms-field">
-              <label className="ms-label">CONTACT PERSON NAME</label>
-              <input className="ms-input" name="contactPerson" value={form.contactPerson}
-                onChange={handleChange} placeholder="John Doe" />
-            </div>
-            <div className="ms-field">
-              <label className="ms-label">EMAIL ADDRESS</label>
-              <input className="ms-input" name="email" type="email" value={form.email}
-                onChange={handleChange} placeholder="contact@supplier.com" />
-            </div>
-          </div>
+              {/* ID + Name */}
+              <div className="ms-row">
+                <div className="ms-field ml-id-field">
+                  <label className="ms-label">SUPPLIER ID</label>
+                  <input className="ms-input ms-input-disabled"
+                    value={selected ? selected.supplierId : nextId} readOnly />
+                </div>
+                <div className="ms-field flex-2">
+                  <label className="ms-label">SUPPLIER NAME</label>
+                  <input className="ms-input" name="supplierName" value={form.supplierName}
+                    onChange={handleChange} placeholder="Select or type supplier name..." list="supplier-list" />
+                  <datalist id="supplier-list">
+                    {suppliers.map(s => <option key={s.id} value={s.supplierName} />)}
+                  </datalist>
+                </div>
+              </div>
 
-          {/* Phone */}
-          <div className="ms-row">
-            <div className="ms-field">
-              <label className="ms-label">MOBILE NO.</label>
-              <div className="d-flex">
-                <span className="ms-input-prefix-span">+91</span>
-                <input className="ms-input flex-1 radius-right-only"
-                  name="mobile" value={form.mobile} onChange={handleChange} placeholder="98765 43210" />
+              {/* Contact */}
+              <div className="ms-row">
+                <div className="ms-field">
+                  <label className="ms-label">CONTACT PERSON NAME</label>
+                  <input className="ms-input" name="contactPerson" value={form.contactPerson}
+                    onChange={handleChange} placeholder="John Doe" />
+                </div>
+                <div className="ms-field">
+                  <label className="ms-label">EMAIL ADDRESS</label>
+                  <input className="ms-input" name="email" type="email" value={form.email}
+                    onChange={handleChange} placeholder="contact@supplier.com" />
+                </div>
+              </div>
+
+              {/* Phone */}
+              <div className="ms-row">
+                <div className="ms-field">
+                  <label className="ms-label">MOBILE NO.</label>
+                  <div className="d-flex">
+                    <span className="ms-input-prefix-span">+91</span>
+                    <input className="ms-input flex-1 radius-right-only"
+                      name="mobile" value={form.mobile} onChange={handleChange} placeholder="98765 43210" />
+                  </div>
+                </div>
+                <div className="ms-field">
+                  <label className="ms-label">CONTACT NO. (LANDLINE)</label>
+                  <input className="ms-input" name="landline" value={form.landline}
+                    onChange={handleChange} placeholder="022-22003344" />
+                </div>
+              </div>
+
+
+              {/* Address + State side by side */}
+              <div className="ms-row">
+                <div className="ms-field flex-2">
+                  <label className="ms-label">FULL ADDRESS</label>
+                  <textarea className="ms-textarea" name="address" value={form.address}
+                    onChange={handleChange} placeholder="Office or warehouse address..." />
+                </div>
+                <div className="ms-field">
+                  <label className="ms-label">STATE</label>
+                  <select className="ms-select" name="state" value={form.state} onChange={handleChange}>
+                    <option value="">Select State</option>
+                    {INDIAN_STATES.map(st => <option key={st} value={st}>{st}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {/* Legal */}
+              <div className="ms-section-divider">LEGAL &amp; TAX COMPLIANCE</div>
+              <div className="ms-row ml-last-row">
+                <div className="ms-field">
+                  <label className="ms-label">GST TIN</label>
+                  <input className="ms-input" name="gstTin" value={form.gstTin}
+                    onChange={handleChange} placeholder="27AAAAA0000A1Z5" maxLength={15} />
+                </div>
+                <div className="ms-field">
+                  <label className="ms-label">AADHAR NO.</label>
+                  <input className="ms-input" name="aadharNo" value={form.aadharNo}
+                    onChange={handleChange} placeholder="0000-0000-0000" maxLength={14} />
+                </div>
+                <div className="ms-field">
+                  <label className="ms-label">PAN NO.</label>
+                  <input className="ms-input" name="panNo" value={form.panNo}
+                    onChange={handleChange} placeholder="ABCDE1234F" maxLength={10} />
+                </div>
               </div>
             </div>
-            <div className="ms-field">
-              <label className="ms-label">CONTACT NO. (LANDLINE)</label>
-              <input className="ms-input" name="landline" value={form.landline}
-                onChange={handleChange} placeholder="022-22003344" />
+
+            {/* Unsaved typing: ask before opening another record */}
+            {unsaved.pending && (
+              <div className="ml-confirm ml-confirm-warn" role="alertdialog" aria-live="assertive">
+                <span>
+                  {selected
+                    ? <>You changed <b>{selected.supplierName}</b> and didn't save.</>
+                    : <>You have unsaved details for a new supplier.</>}
+                  {' '}Discard them and open <b>{unsaved.pending.record.supplierName}</b>?
+                </span>
+                <div className="ml-confirm-btns">
+                  <button className="ms-btn ms-btn-delete" onClick={unsaved.confirmDiscard}>Discard &amp; open</button>
+                  <button className="ms-btn ms-btn-clear" onClick={unsaved.cancelDiscard}>Keep editing</button>
+                </div>
+              </div>
+            )}
+
+            {/* Delete confirmation, shown inside the page */}
+            {confirmDelete && selected && (
+              <div className="ml-confirm" role="alertdialog" aria-live="assertive">
+                <span>Delete <b>{selected.supplierName}</b> ({selected.supplierId})? This can't be undone.</span>
+                <div className="ml-confirm-btns">
+                  <button className="ms-btn ms-btn-delete" onClick={doDelete} disabled={loading}>Yes, delete</button>
+                  <button className="ms-btn ms-btn-clear" onClick={() => setConfirmDelete(false)}>Cancel</button>
+                </div>
+              </div>
+            )}
+
+            {/* Action Bar */}
+            <div className="ms-action-bar">
+              <div className="ms-action-left">
+                <button className="ms-btn ms-btn-add" onClick={handleAdd} disabled={loading}><span>+</span> ADD</button>
+                <button className="ms-btn ms-btn-edit" onClick={handleSave} disabled={loading}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  EDIT
+                </button>
+                <button className="ms-btn ms-btn-delete" onClick={handleDelete} disabled={loading}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                  DELETE
+                </button>
+                <button className="ms-btn ms-btn-clear" onClick={handleClear}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  CLEAR
+                </button>
+              </div>
+              <div className="ms-action-right">
+                <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                  SAVE
+                </button>
+                <button className="ms-btn ms-btn-print" onClick={() => window.print()}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                  PRINT
+                </button>
+                <button className="ms-btn ms-btn-back" onClick={handleClear}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                  BACK
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Address */}
-          <div className="ms-field mb-16">
-            <label className="ms-label">FULL ADDRESS</label>
-            <textarea className="ms-textarea" name="address" value={form.address}
-              onChange={handleChange} placeholder="Enter complete office or warehouse address..." />
-          </div>
-
-          {/* State */}
-          <div className="ms-field max-w-340 mb-16">
-            <label className="ms-label">STATE</label>
-            <select className="ms-select" name="state" value={form.state} onChange={handleChange}>
-              <option value="">Select State</option>
-              {INDIAN_STATES.map(st => <option key={st} value={st}>{st}</option>)}
-            </select>
-          </div>
-
-          {/* Legal */}
-          <div className="ms-section-divider">LEGAL &amp; TAX COMPLIANCE</div>
-          <div className="ms-row">
-            <div className="ms-field">
-              <label className="ms-label">GST TIN</label>
-              <input className="ms-input" name="gstTin" value={form.gstTin}
-                onChange={handleChange} placeholder="27AAAAA0000A1Z5" maxLength={15} />
+          {/* ── Right: supplier list with search ── */}
+          <section className="ml-list" aria-label="Supplier list">
+            <div className="ml-list-head">
+              <div className="ml-search-box">
+                <svg className="ml-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                <input
+                  className="ms-input ml-search"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  onKeyDown={handleSearchKey}
+                  placeholder="Search name, mobile, contact person, GST, state…"
+                  aria-label="Search suppliers"
+                />
+                {search && (
+                  <button className="ml-search-clear" onClick={() => setSearch('')} aria-label="Clear search">×</button>
+                )}
+              </div>
+              <span className="ml-count">
+                {q ? `${filtered.length} of ${suppliers.length}` : `${suppliers.length} suppliers`}
+              </span>
             </div>
-            <div className="ms-field">
-              <label className="ms-label">AADHAR NO.</label>
-              <input className="ms-input" name="aadharNo" value={form.aadharNo}
-                onChange={handleChange} placeholder="0000-0000-0000" maxLength={14} />
-            </div>
-            <div className="ms-field">
-              <label className="ms-label">PAN NO.</label>
-              <input className="ms-input" name="panNo" value={form.panNo}
-                onChange={handleChange} placeholder="ABCDE1234F" maxLength={10} />
-            </div>
-          </div>
-        </div>
 
-        {/* All Suppliers Table */}
-        <div className="ms-table-card">
-          <div className="ms-table-header">
-            <span className="ms-table-title">All Suppliers ({filtered.length})</span>
-            <input className="ms-input w-240 m-0"
-              placeholder="Search by name or ID..." value={search}
-              onChange={e => setSearch(e.target.value)} />
-          </div>
-          <div className="ms-table-wrap">
-            <table className="ms-table">
-              <thead>
-                <tr>
-                  {['Sr.','Supplier ID','Name','Contact Person','Mobile','State','GST TIN'].map(h => (
-                    <th key={h} className="ms-th">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 ? (
-                  <tr><td colSpan={7} className="ms-empty">No suppliers found</td></tr>
-                ) : filtered.map((sup, i) => (
-                  <tr key={sup.id}
-                    className={`ms-tr ${selected?.id === sup.id ? 'ms-tr-selected' : ''}`}
-                    onClick={() => handleSelect(sup)}>
-                    <td className="ms-td">{i + 1}</td>
-                    <td className="ms-td sm-id-cell">{sup.supplierId}</td>
-                    <td className="ms-td sm-name-cell">{sup.supplierName}</td>
-                    <td className="ms-td">{sup.contactPerson || '—'}</td>
-                    <td className="ms-td">{sup.mobile || '—'}</td>
-                    <td className="ms-td">{sup.state || '—'}</td>
-                    <td className="ms-td">{sup.gstTin || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="ms-table-footer">Showing {filtered.length} records</div>
-        </div>
-
-        {/* Action Bar */}
-        <div className="ms-action-bar">
-          <div className="ms-action-left">
-            <button className="ms-btn ms-btn-add" onClick={handleAdd} disabled={loading}><span>+</span> ADD</button>
-            <button className="ms-btn ms-btn-edit" onClick={handleSave} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-              EDIT
-            </button>
-            <button className="ms-btn ms-btn-delete" onClick={handleDelete} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-              DELETE
-            </button>
-            <button className="ms-btn ms-btn-clear" onClick={handleClear}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-              CLEAR
-            </button>
-          </div>
-          <div className="ms-action-right">
-            <button className="ms-btn ms-btn-save" onClick={handleSave} disabled={loading}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              SAVE
-            </button>
-            <button className="ms-btn ms-btn-print" onClick={() => window.print()}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              PRINT
-            </button>
-            <button className="ms-btn ms-btn-back" onClick={handleClear}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-              BACK
-            </button>
-          </div>
+            <div className="ml-table-wrap" ref={listRef}>
+              {suppliers.length === 0 ? (
+                <div className="ml-empty">No suppliers yet. Fill in the form and press ADD to create the first one.</div>
+              ) : filtered.length === 0 ? (
+                <div className="ml-empty">No supplier matches “{search}”. Check the spelling, or search by mobile number.</div>
+              ) : (
+                <table className="ml-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Name</th>
+                      <th>Contact person</th>
+                      <th>Mobile</th>
+                      <th>State</th>
+                      <th>GST TIN</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((sup, i) => {
+                      const isSel = selected?.id === sup.id;
+                      const isActive = q && i === activeIdx;
+                      return (
+                        <tr
+                          key={sup.id}
+                          data-active={isActive ? 'true' : 'false'}
+                          aria-selected={isSel}
+                          className={`${isSel ? 'ml-selected' : ''} ${isActive ? 'ml-active' : ''}`}
+                          onClick={() => openRecord(sup)}
+                          title="Click to edit this supplier"
+                        >
+                          <td className="ml-id">{sup.supplierId}</td>
+                          <td className="ml-name">{sup.supplierName}</td>
+                          <td>{sup.contactPerson || <span className="ml-muted">—</span>}</td>
+                          <td>{sup.mobile || sup.landline || <span className="ml-muted">—</span>}</td>
+                          <td>{sup.state || <span className="ml-muted">—</span>}</td>
+                          <td>{sup.gstTin || <span className="ml-muted">—</span>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </section>
         </div>
       </div>
 
