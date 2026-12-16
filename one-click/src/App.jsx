@@ -4,7 +4,7 @@ import { Routes, Route } from 'react-router-dom';
 import './App.css';
 import logo from './assets/logo.svg';
 import { useNavigate } from 'react-router-dom';
-
+import PriceAdjustmentMaster from './pages/PriceAdjustment';
 import MainMenu from './pages/MainMenu';
 import Masters from './pages/Masters';
 import SupplierMaster from './pages/SupplierMaster';
@@ -13,8 +13,8 @@ import ProductMaster from './pages/ProductMaster';
 import ItemMaster from './pages/ItemMaster';
 import SalespersonMaster from './pages/SalesPersonMaster';
 import ServiceCenterMaster from './pages/ServiceCenterMaster';
-import DOAMaster from './pages/DOAAdjust';
-import PriceDropMaster from './pages/PriceDrop';
+// import DOAMaster from './pages/DOAAdjust';
+import PriceDropMaster from './pages/PriceAdjustment';
 import ChangeMaster from './pages/ChangeMaster';
 import ReportMaster from './pages/TotalReport';
 import PurchaseMaster from './pages/PurchaseMaster';
@@ -31,6 +31,8 @@ import CompanySettings from './pages/CompanySettings';
 import FinanceStatus from './pages/FinanceStatus';
 import CustomerPayment from './pages/CustomerPayment';
 import PaymentReminder from './pages/PaymentReminder';
+import Schemes from './pages/Schemes';
+import DoaReplacement from './pages/DoaReplacement';
 
 
 
@@ -124,8 +126,8 @@ function App() {
           <Route path="/item"           element={<ItemMaster />} />
           <Route path="/salesperson"    element={<SalespersonMaster />} />
           <Route path="/service-center" element={<ServiceCenterMaster />} />
-          <Route path="/doa"            element={<DOAMaster />} />
-          <Route path="/price-drop"     element={<PriceDropMaster />} />
+          {/* <Route path="/doa"            element={<DOAMaster />} /> */}
+          {/* <Route path="/price-drop"     element={<PriceDropMaster />} /> */}
           <Route path="/change"         element={<ChangeMaster />} />
           <Route path="/report"         element={<ReportMaster />} />
           <Route path="/purchase-master"  element={<PurchaseMaster />} />
@@ -137,6 +139,9 @@ function App() {
           <Route path="/finance-master"       element={<FinanceStatus  />} /> 
           <Route path="/customer-payment"       element={<CustomerPayment  />} />
           <Route path="/payment-reminder"       element={<PaymentReminder/>} />
+          <Route path="/scheme-tracker" element={<Schemes/>} />
+          <Route path="/price-adjustment" element={<PriceAdjustmentMaster />} />
+          <Route path="/doa-replacement" element={<DoaReplacement />} />
 
 
 

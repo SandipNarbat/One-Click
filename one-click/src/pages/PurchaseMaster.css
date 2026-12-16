@@ -1104,3 +1104,160 @@
     padding-top: 9px !important;
   }
 }
+
+/* ── Several IMEIs on one purchase line ── */
+.pm-imei-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  max-height: 54px;
+  overflow-y: auto;
+}
+.pm-imei-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1d4ed8;
+  margin-right: 4px;
+}
+.pm-imei-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f1f5f9;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+}
+.pm-imei-chip button {
+  border: none;
+  background: transparent;
+  color: #b91c1c;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.pm-imei-chip button:hover { background: #fee2e2; border-radius: 50%; }
+.pm-scan-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Editing a bill whose phones are partly sold */
+.pm-imei-locked { background: #fef3c7; border-color: #f59e0b; padding-right: 8px; }
+.pm-sold-note { color: #b45309; font-size: 11px; font-weight: 600; }
+.pm-lock-note {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 1px 8px;
+  border-left: 3px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 3px;
+  opacity: 1;
+}
+
+/* ============================================================
+   FIT THE WHOLE PAGE ON ONE SCREEN
+   The page is exactly the height of the window below the top bar.
+   Header, item form and buttons stay fixed; only the Item List
+   scrolls inside itself (its column headings stay visible).
+
+   If the page is a little too tall or leaves a gap at the bottom,
+   change ONLY --pm-topbar to the height of the top bar (in px).
+   ============================================================ */
+
+.ms-page.pm-fit { --pm-topbar: 68px; }
+
+@media (min-width: 851px) and (min-height: 560px) {
+  .ms-page.pm-fit {
+    height: calc(100vh - var(--pm-topbar));
+    min-height: 0;
+    padding: 4px 10px 6px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* fixed-height parts never shrink */
+  .pm-fit > .ms-page-header,
+  .pm-fit > .pm-header-grid,
+  .pm-fit > .ms-table-card:not(.pm-itemlist-card),
+  .pm-fit > .ms-action-bar {
+    flex: 0 0 auto;
+  }
+
+  /* Item List takes whatever height is left, and scrolls inside */
+  .pm-fit > .pm-itemlist-card {
+    flex: 1 1 auto;
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .pm-fit .pm-itemlist-card .ms-table-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+  .pm-fit .pm-itemlist-card thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
+/* ── Remove the extra space ── */
+.pm-fit .ms-page-header {
+  min-height: 0;
+  margin: 0 0 4px;
+}
+.pm-fit .ms-page-title { font-size: 19px; }
+.pm-fit .ms-page-subtitle { margin-top: 1px; font-size: 11px; }
+
+.pm-fit .pm-card { padding: 6px 9px !important; }
+.pm-fit .pm-section-label { margin-bottom: 5px; padding-bottom: 4px; }
+.pm-fit .pm-card-field-list { gap: 4px 6px; }
+.pm-fit .pm-card-summary .pm-summary-row { min-height: 26px; padding: 1px 0; }
+
+/* the two big white boxes (item form + item list) had wide inner padding */
+.pm-fit .ms-table-card {
+  padding: 0 !important;
+  margin-top: 5px !important;
+}
+.pm-fit .ms-table-header {
+  min-height: 30px;
+  padding: 2px 8px !important;
+  margin: 0 !important;
+}
+.pm-fit .ms-table-title { font-size: 12px; }
+.pm-fit .pm-items-meta strong { font-size: 12px; }
+.pm-fit .pm-items-list { padding: 4px 6px 5px !important; }
+.pm-fit .pm-item-card { padding: 4px 6px !important; }
+.pm-fit .pm-item-row { gap: 4px; margin-bottom: 3px; }
+.pm-fit .pm-item-label { margin-bottom: 1px; }
+.pm-fit .pm-item-field .ms-input,
+.pm-fit .pm-item-field .ms-select,
+.pm-fit .pm-amount-value,
+.pm-fit .pm-scan-btn {
+  height: 26px;
+  min-height: 26px;
+}
+
+/* Brand | Model | Color | Qty | IMEI type + scan — all on one row */
+.pm-fit .pm-field-track { flex: 2.4 1 0; }
+.pm-fit .pm-field-track .pm-scan-wrap > .ms-select {
+  flex: 0 0 118px;
+  width: 118px;
+}
+.pm-fit .pm-imei-list { margin: 0 0 4px; }
+
+/* item list rows a touch tighter */
+.pm-fit .pm-itemlist-card .ms-th { height: 24px; padding: 3px 5px; }
+.pm-fit .pm-itemlist-card .ms-td { height: 25px; padding: 2px 5px; }
+.pm-fit .ms-empty { height: 34px; }
+
+.pm-fit .ms-action-bar { margin-top: 5px; min-height: 30px; }

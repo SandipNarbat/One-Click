@@ -5,7 +5,6 @@ import { useState, useEffect, useCallback } from 'react';
 // resolves to the backend's JSON body itself (no extra `.data`).
 import { customerPaymentAPI } from '../api/axios';
 import { useLocation } from 'react-router-dom';
-import MasterLayout from '../components/MasterLayout';
 import useDialog from '../hooks/useDialog';
 import '../styles/masterStyles.css';
 import './CustomerPayment.css';
@@ -228,13 +227,28 @@ export default function CustomerPayment() {
   };
 
   return (
-    <MasterLayout>
+    <>
       {dialog}
       {toast && <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>}
 
       <div className="ms-page">
         <div className="ms-page-header">
+
           <div>
+          {/* <button className="finance-back-btn" onClick={() => window.history.back()}>←</button> */}
+            <button
+              type="button"
+              className="sp-back-btn"
+              onClick={() => window.history.back()}
+              aria-label="Go back"
+              title="Go back"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H5" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+              <span></span>
+            </button>
             <h1 className="ms-page-title">Customer Payment</h1>
             <p className="ms-page-subtitle">Record payments received against outstanding sales invoices</p>
           </div>
@@ -495,6 +509,6 @@ export default function CustomerPayment() {
           </>
         )}
       </div>
-    </MasterLayout>
+    </>
   );
 }

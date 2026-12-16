@@ -1,3 +1,7 @@
+// Returnable IMEIs: in stock, or a defective phone taken back from a customer
+// under DOA Replacement (status "doa") — that one goes back to the distributor.
+const RETURNABLE = ['available', 'doa'];
+
 const prisma = require('../prisma/prisma');
 
 // ── DN Number Generator ───────────────────────────────────────
@@ -22,7 +26,7 @@ async function searchItem(type, value) {
         return await prisma.purchaseIMEI.findFirst({
             where: {
                 trackingNumber: value,
-                status: 'available',          // only returnable IMEIs
+                status: { in: RETURNABLE },     // in stock, or a customer's DOA phone
             },
             include: {
                 purchaseItem: {
@@ -68,7 +72,7 @@ async function getReturnableItems(purchaseId) {
     const imeiItems = await prisma.purchaseIMEI.findMany({
         where: {
             purchaseItem: { purchaseId },
-            status: 'available',
+            status: { in: RETURNABLE },
         },
         include: {
             purchaseItem: true
@@ -218,7 +222,7 @@ async function createReturnWithDN(tx, dnNumber, data) {
                     where: {
                         id: { in: item.imeiIds.map(Number) },
                         purchaseItemId: lineItem.id,
-                        status: 'available'
+                        status: { in: RETURNABLE }
                     }
                 });
 

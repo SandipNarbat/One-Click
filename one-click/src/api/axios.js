@@ -274,6 +274,47 @@ export const paymentReminderAPI = {
   addFollowUp:     (payload) => api.post('/payment-reminder/follow-ups', payload),
 };
 
+//=== SCHEME API-----//////
+
+export const schemeAPI = {
+  list:          (params)           => api.get('/schemes', { params }),
+  getById:       (id)               => api.get(`/schemes/${id}`),
+  create:        (data)             => api.post('/schemes', data),
+  update:        (id, data)         => api.put(`/schemes/${id}`, data),
+  delete:        (id)               => api.delete(`/schemes/${id}`),
+  duplicate:     (id, data)         => api.post(`/schemes/${id}/duplicate`, data),
+  tracker:       (id)               => api.get(`/schemes/${id}/tracker`),
+  setGate:       (id, achieved)     => api.put(`/schemes/${id}/gate`, { achieved }),
+  setModelPrice: (id, payload)      => api.put(`/schemes/${id}/model-price`, payload), // { model, basePrice, label }
+};
+
+//=== PRICE DROP API-----//////
+
+export const priceAdjustmentAPI = {
+  options:        ()           => api.get('/price-adjustments/options'),
+  eligible:       (params)     => api.get('/price-adjustments/eligible', { params }),
+  saleLines:      (params)     => api.get('/price-adjustments/sale-lines', { params }),
+  list:           (params)     => api.get('/price-adjustments', { params }),
+  getById:        (id)         => api.get(`/price-adjustments/${id}`),
+  create:         (data)       => api.post('/price-adjustments', data),
+  updateDocument: (id, data)   => api.put(`/price-adjustments/${id}/document`, data),
+  cancel:         (id, reason) => api.post(`/price-adjustments/${id}/cancel`, { reason }),
+};
+//=== PRICE Adjustment API-----//////
+export const doaReplacementAPI = {
+  lookupOld:     (imei)       => api.get('/doa-replacements/lookup/old', { params: { imei } }),
+  lookupNew:     (params)     => api.get('/doa-replacements/lookup/new', { params }),
+  stats:         ()           => api.get('/doa-replacements/stats'),
+  list:          (params)     => api.get('/doa-replacements', { params }),
+  getById:       (id)         => api.get(`/doa-replacements/${id}`),
+  create:        (data)       => api.post('/doa-replacements', data),
+  replace:       (id, data)   => api.post(`/doa-replacements/${id}/replace`, data),
+  reject:        (id, reason) => api.post(`/doa-replacements/${id}/reject`, { reason }),
+  cancel:        (id, reason) => api.post(`/doa-replacements/${id}/cancel`, { reason }),
+  updateFinance: (id, data)   => api.put(`/doa-replacements/${id}/finance`, data),
+  updateDetails: (id, data)   => api.put(`/doa-replacements/${id}/details`, data),
+};
+
 
 // -- SALES RETURN API -------------------
 

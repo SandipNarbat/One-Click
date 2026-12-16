@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { paymentReminderAPI } from '../api/axios';
-import MasterLayout from '../components/MasterLayout';
 import '../styles/masterStyles.css';
 import './PaymentReminder.css';
 
@@ -169,11 +168,24 @@ export default function PaymentReminder() {
   const fs = finData.summary;
 
   return (
-    <MasterLayout>
+    <>
       {toast && <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>}
 
       <div className="ms-page rem-page">
         <div className="ms-page-header">
+            <button
+              type="button"
+              className="sp-back-btn"
+              onClick={() => window.history.back()}
+              aria-label="Go back"
+              title="Go back"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H5" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+              <span></span>
+            </button>
           <div>
             <h1 className="ms-page-title">Payment Reminder</h1>
             <p className="ms-page-subtitle">Who owes money, since when, and who has been followed up</p>
@@ -439,6 +451,6 @@ export default function PaymentReminder() {
           </div>
         </div>
       )}
-    </MasterLayout>
+    </>
   );
 }

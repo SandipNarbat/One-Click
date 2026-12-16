@@ -5,6 +5,7 @@ import { purchaseAPI, supplierAPI, productAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import PurchaseLayout from '../components/PurchaseLayout';
 import AddSupplierModal from '../components/AddSupplierModal';
+import useDialog from '../hooks/useDialog';
 import '../styles/masterStyles.css';
 import './PurchaseMaster.css';
 
@@ -12,14 +13,20 @@ const EMPTY_FORM = {
   type: '',
   billType: 'GST',
   invoiceNo: '',
-  invoiceDate: new Date().toISOString().split('T')[0],
-  receivedDate: new Date().toISOString().split('T')[0],
+  invoiceDate: new Date().toLocaleDateString('en-CA'),
+  receivedDate: new Date().toLocaleDateString('en-CA'),
   supplierId: '',
   otherCharges: '0',
   remarks: '',
 };
 
 const DRAFT_KEY = 'purchase-master';
+
+// IMEIs/serials on a line. Older saved drafts kept only one number in
+// trackingNumber, so fall back to that.
+const imeisOf = (it) => (it.trackingType === 'NONE'
+  ? []
+  : Array.isArray(it.imeiList) ? it.imeiList : (it.trackingNumber ? [it.trackingNumber] : []));
 
 const newItem = () => ({
   company: 'Single',
@@ -52,9 +59,16 @@ const newItem = () => ({
   salePrice: '0',
   salesGstPercent: '0',
   trackingType: "IMEI",
-  trackingNumber: "",
+  trackingNumber: "",   // what is being typed / scanned right now
+  imeiList: [],         // every IMEI/serial on this line — qty follows its length
+  lockedImeis: [],      // already sold/returned (only when editing a saved bill) — can't be removed
+  returnedQty: 0,       // units already sent back on a purchase return
+  origProductId: '',    // product this saved line had, to stop it being swapped once locked
   amount: '0',
 });
+
+// A saved line becomes partly fixed once a phone from it is sold or returned.
+const isLockedLine = (it) => (it.lockedImeis?.length || 0) > 0 || Number(it.returnedQty || 0) > 0;
 
 export default function PurchaseMaster() {
   const { id } = useParams();
@@ -77,6 +91,7 @@ export default function PurchaseMaster() {
   const imeiRef = useRef(null);
   const itemFormRef = useRef(null);
   const pageRef = useRef(null);
+  const { askConfirm, dialog } = useDialog();
 
   // Global keyboard navigation for this page:
   // Enter behaves like Tab and moves to the next editable field.
@@ -247,6 +262,7 @@ export default function PurchaseMaster() {
     // stale IMEI/serial from before the toggle was changed.
     if (field === "trackingType" && value === "NONE") {
       updated.trackingNumber = "";
+      updated.imeiList = [];
     }
 
     const qty = Number(updated.qty) || 0;
@@ -310,12 +326,65 @@ export default function PurchaseMaster() {
   };
 
   const handleDraftChange = (field, value) => {
+    if (field === 'trackingType' && draftItem.lockedImeis?.length) {
+      return showToast('error', 'Tracking type can\'t change — phones from this line are already sold/returned');
+    }
     setDraftItem(prev => computeItem(prev, field, value));
+  };
+
+  // ── Several IMEIs on one line ──
+  // Each scan (scanners send Enter) or pasted list adds numbers to the line;
+  // qty is set to the count so it can never disagree with the IMEIs.
+  const addScannedNumbers = () => {
+    const raw = String(draftItem.trackingNumber || '');
+    const numbers = raw.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+    if (numbers.length === 0) return;
+    const isImei = draftItem.trackingType === 'IMEI';
+    const bad = isImei ? numbers.find(n => !/^\d{15}$/.test(n)) : null;
+    if (bad) return showToast('error', `"${bad}" is not a 15-digit IMEI`);
+
+    const current = imeisOf(draftItem);
+    const onOtherLines = new Set(items.filter((_, i) => i !== editingIndex).flatMap(imeisOf));
+    const added = [];
+    for (const n of numbers) {
+      if (current.includes(n) || added.includes(n)) return showToast('error', `${n} is already scanned on this line`);
+      if (onOtherLines.has(n)) return showToast('error', `${n} is already on another line of this bill`);
+      added.push(n);
+    }
+    setDraftItem(prev => {
+      const list = [...imeisOf(prev), ...added];
+      return computeItem({ ...prev, imeiList: list, trackingNumber: '' }, 'qty', String(list.length));
+    });
+    imeiRef.current?.focus();
+  };
+
+  const removeScannedNumber = (n) => {
+    if (draftItem.lockedImeis?.includes(n)) {
+      return showToast('error', `${n} is already sold/returned — it stays on this bill`);
+    }
+    setDraftItem(prev => {
+      const list = imeisOf(prev).filter(x => x !== n);
+      return computeItem({ ...prev, imeiList: list }, 'qty', String(Math.max(list.length, 1)));
+    });
   };
 
   const handleAddItem = () => {
     if (!draftItem.productName.trim()) return showToast('error', 'Enter a product name');
     if (!draftItem.purchaseRate) return showToast('error', 'Enter a purchase rate');
+    if (isLockedLine(draftItem) && String(draftItem.productId || '') !== String(draftItem.origProductId || '')) {
+      return showToast('error', 'Product can\'t be changed — phones from this line are already sold/returned');
+    }
+    if (Number(draftItem.qty) < Number(draftItem.returnedQty || 0)) {
+      return showToast('error', `Qty can't go below ${draftItem.returnedQty} — already returned to the supplier`);
+    }
+    if (draftItem.trackingType !== 'NONE') {
+      if (String(draftItem.trackingNumber || '').trim()) {
+        return showToast('error', 'Press Enter (or Add) to add the number typed in the IMEI box first');
+      }
+      const n = imeisOf(draftItem).length;
+      if (n === 0) return showToast('error', `Scan at least one ${draftItem.trackingType === 'IMEI' ? 'IMEI' : 'serial number'}, or set type to NONE`);
+      if (n !== Number(draftItem.qty)) return showToast('error', `Qty is ${draftItem.qty} but ${n} number(s) are scanned`);
+    }
 
     if (editingIndex !== null) {
       setItems(prev => prev.map((it, i) => (i === editingIndex ? draftItem : it)));
@@ -342,6 +411,9 @@ export default function PurchaseMaster() {
   };
 
   const removeItem = (idx) => {
+    if (isLockedLine(items[idx])) {
+      return showToast('error', `"${items[idx].productName}" can't be removed — phones from it are already sold/returned`);
+    }
     setItems(prev => prev.filter((_, i) => i !== idx));
     if (editingIndex === idx) cancelEdit();
   };
@@ -373,6 +445,10 @@ export default function PurchaseMaster() {
       setItems(p.purchaseItems.map(it => {
         const base = {
           ...newItem(),
+          id: it.id,
+          lockedImeis: (it.imeis || []).filter(m => m.status && m.status !== 'available').map(m => m.trackingNumber),
+          returnedQty: Number(it.returnedQty || 0),
+          origProductId: String(it.productId || ''),
           company: it.company || 'Single',
           barcode: it.barcode || '',
           productId: String(it.productId || ''),
@@ -395,8 +471,9 @@ export default function PurchaseMaster() {
           dpAmount: String(it.dpAmount || 0),
           salePrice: String(it.salePrice || 0),
           salesGstPercent: String(it.salesGstPercent || 0),
-          trackingType: it.imeis?.[0]?.trackingType || "IMEI",
-          trackingNumber: it.imeis?.[0]?.trackingNumber || "",
+          trackingType: it.imeis?.length ? (it.imeis[0].trackingType || "IMEI") : "NONE",
+          trackingNumber: "",
+          imeiList: (it.imeis || []).map(m => m.trackingNumber),
           amount: String(it.amount || 0),
         };
         // Backend only stores percentages + totals, not our per-unit "sig"
@@ -445,6 +522,7 @@ export default function PurchaseMaster() {
   // client-side too, matching the backend's defensive normalization,
   // so on-screen totals and what actually gets saved never disagree.
   const buildItemsPayload = () => items.map(it => ({
+    id: it.id || undefined,   // saved line → updated in place; no id → new line
     company: it.company,
     barcode: it.barcode,
     productId: it.productId ? Number(it.productId) : undefined,
@@ -470,9 +548,7 @@ export default function PurchaseMaster() {
     dpAmount: Number(it.dpAmount),
     salePrice: Number(it.salePrice),
     salesGstPercent: Number(it.salesGstPercent),
-    imeis: it.trackingNumber
-      ? [{ trackingType: it.trackingType, trackingNumber: it.trackingNumber }]
-      : [],
+    imeis: imeisOf(it).map(n => ({ trackingType: it.trackingType, trackingNumber: n })),
     amount: Number(it.amount),
   }));
 
@@ -536,7 +612,14 @@ export default function PurchaseMaster() {
 
   const handleDelete = async () => {
     if (!selected) return showToast('error', 'Select a purchase to delete');
-    if (!window.confirm(`Delete purchase "${selected.purchaseNo}"?`)) return;
+    const ok = await askConfirm({
+      title: `Delete purchase ${selected.purchaseNo}?`,
+      message: 'Its stock and IMEIs are removed, and the supplier ledger entry is reversed. This cannot be undone.',
+      confirmText: 'Delete purchase',
+      cancelText: 'Keep it',
+      danger: true,
+    });
+    if (!ok) return;
     setLoading(true);
     try {
       await purchaseAPI.delete(selected.id);
@@ -556,11 +639,12 @@ export default function PurchaseMaster() {
   const selectedSupplier = suppliers.find((s) => String(s.id) === String(form.supplierId));
   return (
     <PurchaseLayout>
+      {dialog}
       {toast && (
         <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>
       )}
 
-      <div className="ms-page" ref={pageRef}>
+      <div className="ms-page pm-fit" ref={pageRef}>
 
         {/* ── Page Header ───────────────────────── */}
         <div className="ms-page-header">
@@ -568,6 +652,12 @@ export default function PurchaseMaster() {
             <h1 className="ms-page-title">Purchase Entry</h1>
             <p className="ms-page-subtitle">
               {selected ? `Editing ${selected.purchaseNo}` : 'Create a new purchase entry'}
+              {selected && items.some(isLockedLine) && (
+                <span className="pm-lock-note"
+                  title="You can still correct rates, invoice details and add or remove unsold items — sold IMEIs stay as they are.">
+                  🔒 Some phones on this bill are sold — sold IMEIs can't be removed
+                </span>
+              )}
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -710,8 +800,9 @@ export default function PurchaseMaster() {
         <div className="ms-table-card mt-16">
           <div className="ms-table-header">
             <span className="ms-table-title">
-              Purchase Items
+              {editingIndex !== null ? `Editing Item #${editingIndex + 1}` : 'New Item'}
               <span className="pm-items-meta">
+                Amount: <strong>₹{Number(draftItem.amount).toLocaleString('en-IN')}</strong> &nbsp;|&nbsp; Bill:&nbsp;
                 {items.length} item{items.length !== 1 ? 's' : ''} &nbsp;·&nbsp;
                 Qty: {totalQty} &nbsp;·&nbsp;
                 Total: ₹{grossAmount.toLocaleString('en-IN')}
@@ -729,16 +820,6 @@ export default function PurchaseMaster() {
 
           <div className="pm-items-list" ref={itemFormRef}>
             <div className="pm-item-card">
-
-              {/* Card header */}
-              <div className="pm-item-card-header">
-                <span className="pm-item-card-title">
-                  {editingIndex !== null ? `Editing Item #${editingIndex + 1}` : 'New Item'}
-                </span>
-                <div className="pm-item-card-amount">
-                  Amount: <strong>₹{Number(draftItem.amount).toLocaleString('en-IN')}</strong>
-                </div>
-              </div>
 
               {/* Row 1: Company + Barcode */}
               <div className="pm-item-row">
@@ -833,11 +914,67 @@ export default function PurchaseMaster() {
                 </div>
                 <div className="pm-item-field pm-field-xs">
                   <label className="pm-item-label">QTY</label>
-                  <input className="ms-input m-0" type="number" min="1"
+                  <input className={`ms-input m-0 ${draftItem.trackingType !== 'NONE' ? 'ms-input-disabled' : ''}`} type="number" min="1"
                     value={draftItem.qty}
+                    readOnly={draftItem.trackingType !== 'NONE'}
+                    title={draftItem.trackingType !== 'NONE' ? 'Set automatically from the number of IMEIs scanned' : undefined}
                     onChange={e => handleDraftChange('qty', e.target.value)} />
                 </div>
+                <div className="pm-item-field pm-field-track">
+                  <label className="pm-item-label">IMEI / SERIAL — TYPE &amp; SCAN</label>
+                  <div className="pm-scan-wrap">
+                    <select
+                      className="ms-select"
+                      value={draftItem.trackingType}
+                      onChange={(e) => handleDraftChange("trackingType", e.target.value)}
+                    >
+                      <option value="IMEI">IMEI</option>
+                      <option value="SERIAL">SERIAL NUMBER</option>
+                      <option value="NONE">NONE</option>
+                    </select>
+
+                    <input className="ms-input m-0"
+                      ref={imeiRef}
+                      data-enter-action="custom"
+                      value={draftItem.trackingNumber}
+                      onChange={e => handleDraftChange('trackingNumber', e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addScannedNumbers(); } }}
+                      placeholder={
+                        draftItem.trackingType === "IMEI"
+                          ? "Scan IMEI — Enter adds each (or paste a list)"
+                          : draftItem.trackingType === "SERIAL"
+                            ? "Scan serial no. — Enter adds each"
+                            : "No Tracking Required"
+                      }
+                      disabled={draftItem.trackingType === "NONE"} />
+
+                    <button type="button" className="pm-scan-btn" title="Add the typed number(s)"
+                      disabled={draftItem.trackingType === "NONE"}
+                      onClick={() => (String(draftItem.trackingNumber || '').trim() ? addScannedNumbers() : imeiRef.current?.focus())}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
+                        <line x1="3" y1="9" x2="21" y2="9" />
+                      </svg>
+                      {String(draftItem.trackingNumber || '').trim() ? 'ADD' : 'SCAN'}
+                    </button>
+                  </div>
+                </div>
               </div>
+              {draftItem.trackingType !== 'NONE' && imeisOf(draftItem).length > 0 && (
+                <div className="pm-imei-list">
+                  <span className="pm-imei-count">{imeisOf(draftItem).length} scanned</span>
+                  {imeisOf(draftItem).map(n => (
+                    draftItem.lockedImeis?.includes(n)
+                      ? <span key={n} className="pm-imei-chip pm-imei-locked" title="Already sold/returned — stays on this bill">{n} 🔒</span>
+                      : <span key={n} className="pm-imei-chip">
+                          {n}
+                          <button type="button" aria-label={`Remove ${n}`} onClick={() => removeScannedNumber(n)}>×</button>
+                        </span>
+                  ))}
+                </div>
+              )}
+
 
               {/* Row 4: Purchase Rate + Disc + CGST + SGST + IGST (tax fields hidden for Non-GST) */}
               <div className="pm-item-row">
@@ -939,46 +1076,6 @@ export default function PurchaseMaster() {
 
               </div>
 
-              {/* Row 7: IMEI / Serial No */}
-              <div className="pm-item-row">
-                <div className="pm-item-field pm-field-grow">
-                  <label className="pm-item-label">SELECT TYPE</label>
-                  <div className="pm-scan-wrap">
-                    <select
-                      className="ms-select"
-                      value={draftItem.trackingType}
-                      onChange={(e) => handleDraftChange("trackingType", e.target.value)}
-                    >
-                      <option value="IMEI">IMEI</option>
-                      <option value="SERIAL">SERIAL NUMBER</option>
-                      <option value="NONE">NONE</option>
-                    </select>
-
-                    <input className="ms-input m-0"
-                      ref={imeiRef}
-                      value={draftItem.trackingNumber}
-                      onChange={e => handleDraftChange('trackingNumber', e.target.value)}
-                      placeholder={
-                        draftItem.trackingType === "IMEI"
-                          ? "Scan or enter IMEI..."
-                          : draftItem.trackingType === "SERIAL"
-                            ? "Scan or enter Serial Number..."
-                            : "No Tracking Required"
-                      }
-                      disabled={draftItem.trackingType === "NONE"} />
-
-                    <button className="pm-scan-btn" title="Click then Scan"
-                      onClick={() => imeiRef.current?.focus()}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3" y="3" width="18" height="18" rx="2" />
-                        <line x1="9" y1="3" x2="9" y2="21" /><line x1="15" y1="3" x2="15" y2="21" />
-                        <line x1="3" y1="9" x2="21" y2="9" />
-                      </svg>
-                      SCAN
-                    </button>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -1007,8 +1104,11 @@ export default function PurchaseMaster() {
                   <tr key={idx} className="ms-tr">
                     <td className="ms-td">{idx + 1}</td>
                     <td className="ms-td">
-                      {item.trackingType !== 'NONE' && item.trackingNumber
-                        ? item.trackingNumber
+                      {imeisOf(item).length
+                        ? <span title={imeisOf(item).join('\n')}>
+                            {imeisOf(item)[0]}{imeisOf(item).length > 1 ? ` +${imeisOf(item).length - 1} more` : ''}
+                            {item.lockedImeis?.length ? <span className="pm-sold-note"> · {item.lockedImeis.length} sold 🔒</span> : null}
+                          </span>
                         : (item.barcode || '—')}
                     </td>
                     <td className="ms-td">{item.productName || '—'}</td>
@@ -1140,7 +1240,7 @@ export default function PurchaseMaster() {
               {items.map((item, idx) => (
                 <tr key={idx}>
                   <td>{idx + 1}</td>
-                  <td>{item.trackingType !== 'NONE' && item.trackingNumber ? item.trackingNumber : (item.barcode || '—')}</td>
+                  <td>{imeisOf(item).length ? imeisOf(item).join(', ') : (item.barcode || '—')}</td>
                   <td>{item.productName || '—'}</td>
                   <td>{item.model || '—'}</td>
                   <td>{item.brand || '—'}</td>

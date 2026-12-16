@@ -186,6 +186,15 @@ async function assertNoActiveReturns(tx, saleId, action) {
   if (count > 0) {
     throw new Error(`Cannot ${action} — this sale has ${count} sales return(s). Cancel the return(s) first.`);
   }
+  // DOA Replacement moves the bill's IMEI line to the replacement phone;
+  // editing/deleting the bill would recreate the lines and break that link.
+  const doa = await tx.doaReplacement.findFirst({
+    where: { saleId, status: { in: ["RECEIVED", "REPLACED"] } },
+    select: { memoNo: true },
+  });
+  if (doa) {
+    throw new Error(`Cannot ${action} — this sale has DOA case ${doa.memoNo}. Close or cancel the DOA case first.`);
+  }
 }
 
 // ── Counter customer → Customer master ─────────────────────────
@@ -782,6 +791,14 @@ async function lookupItemByCode(code) {
   });
   if (purchaseImei && purchaseImei.status === "available") {
     const pi = purchaseImei.purchaseItem;
+    // Price drops / increases on this IMEI (Price Adjustment). The purchase
+    // bill is never edited, so the current cost = bill rate + these changes.
+    const adj = await prisma.priceAdjustmentItem.aggregate({
+      where: { purchaseImeiId: purchaseImei.id, adjustment: { status: "POSTED" } },
+      _sum: { costChange: true, costChangeInclTax: true },
+    });
+    const costChange = Number(adj._sum.costChange || 0);
+    const costChangeInclTax = Number(adj._sum.costChangeInclTax || 0);
     return {
       matchType: "imei",
       productId: pi.productId,
@@ -792,8 +809,8 @@ async function lookupItemByCode(code) {
       colour: pi.colour,
       barcode: pi.barcode,
       suggestedPrice: pi.salePrice || pi.purchaseRate,
-      lastPurchaseRate: pi.purchaseRate,
-      lastPurchaseRateInclTax: pi.dpAmount,
+      lastPurchaseRate: round2(Number(pi.purchaseRate) + costChange),
+      lastPurchaseRateInclTax: pi.dpAmount != null ? round2(Number(pi.dpAmount) + costChangeInclTax) : pi.dpAmount,
       gstPercent: (Number(pi.cgstPercent) || 0) + (Number(pi.sgstPercent) || 0) + (Number(pi.igstPercent) || 0),
       trackingType: purchaseImei.trackingType,
       trackingNumber: purchaseImei.trackingNumber,

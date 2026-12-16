@@ -1,7 +1,7 @@
 // src/pages/FinanceStatus.jsx
 import { useCallback, useEffect, useState } from "react";
 import { financeStatusAPI } from "../api/axios";
-import Saleslayout from "../components/Saleslayout";
+// import Saleslayout from "../components/Saleslayout";
 import "./FinanceStatus.css";
 
 const money = (v) =>
@@ -144,16 +144,31 @@ export default function FinanceStatus() {
   };
 
   return (
-    <Saleslayout>
+    // <Saleslayout>
+    <>
       {toast && <div className={`ms-toast ms-toast-${toast.type}`}>{toast.msg}</div>}
 
       <div className="finance-page">
         <div className="finance-page-header">
+               <button
+              type="button"
+              className="sp-back-btn"
+              onClick={() => window.history.back()}
+              aria-label="Go back"
+              title="Go back"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H5" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+              <span></span>
+            </button>
           <div>
             <h1>Finance Status</h1>
             <span>Amounts due from finance companies on Finance bills</span>
           </div>
-          <button className="finance-back-btn" onClick={() => window.history.back()}>← Back</button>
+         
+          {/* <button className="finance-back-btn" onClick={() => window.history.back()}>← Back</button> */}
         </div>
 
         {/* FILTERS */}
@@ -380,6 +395,7 @@ export default function FinanceStatus() {
           </div>
         </div>
       )}
-    </Saleslayout>
+      </>
+    // </Saleslayout>
   );
 }
