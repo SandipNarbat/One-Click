@@ -167,6 +167,13 @@ export const saleAPI = {
   
 
 };
+// ── APPREANCE API ──────────────────────────
+
+export const appearanceAPI = {
+  get:   ()     => api.get('/appearance'),
+  save:  (data) => api.put('/appearance', data),
+  reset: ()     => api.delete('/appearance'),
+};
 
 
 
@@ -314,6 +321,19 @@ export const doaReplacementAPI = {
   updateFinance: (id, data)   => api.put(`/doa-replacements/${id}/finance`, data),
   updateDetails: (id, data)   => api.put(`/doa-replacements/${id}/details`, data),
 };
+
+//=== EXPENSES MANAGEMENT API-----//////
+export const expenseAPI = {
+  dashboard:      (date)     => api.get('/expenses/dashboard', { params: { date } }),
+  categories:     (all)      => api.get('/expenses/categories', { params: all ? { all: true } : {} }),
+  createCategory: (data)     => api.post('/expenses/categories', data),
+  updateCategory: (id, data) => api.put(`/expenses/categories/${id}`, data),
+  create:         (data)     => api.post('/expenses', data),
+  update:         (id, data) => api.put(`/expenses/${id}`, data),
+  remove:         (id)       => api.delete(`/expenses/${id}`),
+  restore:        (id)       => api.post(`/expenses/${id}/restore`),
+};
+
 
 
 // -- SALES RETURN API -------------------

@@ -271,12 +271,7 @@ export default function ServiceCenterMaster() {
             </div>
 
             <div className="ml-table-wrap" ref={listRef}>
-              {centers.length === 0 ? (
-                <div className="ml-empty">No service centres yet. Pick a product type and brand, then press ADD.</div>
-              ) : filtered.length === 0 ? (
-                <div className="ml-empty">No service centre matches “{search}”. Try the brand name or centre number.</div>
-              ) : (
-                <table className="ml-table">
+              <table className="ml-table">
                   <thead>
                     <tr>
                       <th>Sr No</th>
@@ -286,7 +281,11 @@ export default function ServiceCenterMaster() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((c, i) => {
+                    {filtered.length === 0 ? (
+                      <tr><td className="ml-empty-cell ml-empty" colSpan={4}>
+                        {centers.length === 0 ? <>No service centres yet. Pick a product type and brand, then press ADD.</> : <>No service centre matches “{search}”. Try the brand name or centre number.</>}
+                      </td></tr>
+                    ) : filtered.map((c, i) => {
                       const isSel = selected?.id === c.id;
                       const isActive = q && i === activeIdx;
                       return (
@@ -307,7 +306,6 @@ export default function ServiceCenterMaster() {
                     })}
                   </tbody>
                 </table>
-              )}
             </div>
           </section>
         </div>

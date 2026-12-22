@@ -21,14 +21,14 @@
   border: 1px solid var(--border-color);
 }
 .tr-summary-label {
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   color: var(--text-muted);
   letter-spacing: 0.1em;
   margin-bottom: 4px;
 }
 .tr-summary-value {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(18px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
 }
 .tr-table-container {
   overflow-x: auto;
@@ -38,7 +38,7 @@
   color: #60a5fa;
 }
 .tr-name-cell {
-  font-weight: 600;
+  font-weight: calc(600 + var(--fw-boost));
 }
 .tr-center-cell {
   text-align: center;

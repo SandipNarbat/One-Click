@@ -295,12 +295,7 @@ export default function SalesPersonMaster() {
             </div>
 
             <div className="ml-table-wrap" ref={listRef}>
-              {persons.length === 0 ? (
-                <div className="ml-empty">No sales persons yet. Fill in the form and press ADD to create the first one.</div>
-              ) : filtered.length === 0 ? (
-                <div className="ml-empty">No sales person matches “{search}”. Check the spelling, or search by mobile number.</div>
-              ) : (
-                <table className="ml-table">
+              <table className="ml-table">
                   <thead>
                     <tr>
                       <th>Employee ID</th>
@@ -311,7 +306,11 @@ export default function SalesPersonMaster() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((p, i) => {
+                    {filtered.length === 0 ? (
+                      <tr><td className="ml-empty-cell ml-empty" colSpan={5}>
+                        {persons.length === 0 ? <>No sales persons yet. Fill in the form and press ADD to create the first one.</> : <>No sales person matches “{search}”. Check the spelling, or search by mobile number.</>}
+                      </td></tr>
+                    ) : filtered.map((p, i) => {
                       const isSel = selected?.id === p.id;
                       const isActive = q && i === activeIdx;
                       return (
@@ -337,7 +336,6 @@ export default function SalesPersonMaster() {
                     })}
                   </tbody>
                 </table>
-              )}
             </div>
           </section>
         </div>

@@ -1,5 +1,6 @@
 
 // server/index.js
+
 const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
@@ -86,11 +87,13 @@ app.use('/api/servicecenters', require('./routes/servicecenter'));
 app.use('/api/doa', require('./routes/doa'));
 app.use('/api/pricedrop', require('./routes/pricedrop'));
 
-// ── New Khetlosys routes ──
+// ── Khetlosys routes ──
 
 app.use('/api/price-adjustments', require('./routes/priceAdjustment.route'));
 app.use('/api/doa-replacements', require('./routes/doaReplacement.route'));
 app.use('/api/schemes', require('./routes/scheme.route'));
+app.use('/api/appearance', require('./routes/appearance.route'));
+app.use('/api/expenses', require('./routes/expense.route'));
 
 // ── Remaining existing routes ──
 
@@ -100,14 +103,6 @@ app.use('/api/purchases', require('./routes/purchase.route'));
 app.use('/api/purchase-returns', require('./routes/purchaseReturn.route'));
 app.use('/api/vouchers', require('./routes/voucher.route'));
 app.use('/api/pettycash', require('./routes/pettycash.route'));
-app.use('/api/supplier-payment', require('./routes/supplierPayment.route'));
-app.use('/api/customer-payment', require('./routes/customerPayment.route'));
-app.use('/api/sales', require('./routes/sale.route'));
-app.use('/api/buyback', require('./routes/buyback.route'));
-app.use('/api/financestatus', require('./routes/financeStatus.route'));
-app.use('/api/payment-reminder', require('./routes/paymentReminder.route'));
-app.use('/api/sale-returns', require('./routes/saleReturn.route'));
-app.use('/api/company', require('./routes/company.route'));
 
 // ── Health check ──
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useCompany } from '../components/CompanyContext';
 import { useNavigate } from "react-router-dom";
 
+import { gstinProblem, panProblem } from '../utils/gst';
 import './CompanySettings.css';
 
 const EMPTY_COMPANY = {
@@ -71,11 +72,27 @@ export default function CompanySettings() {
       return;
     }
 
+    // Tax and bank numbers: catch typing mistakes before they reach invoices
+    const up = (v) => String(v || '').trim().toUpperCase();
+    const clean = { ...form, gstin: up(form.gstin), pan: up(form.pan), ifsc: up(form.ifsc), pincode: String(form.pincode || '').trim() };
+    const problem =
+      gstinProblem(clean.gstin) ||
+      panProblem(clean.pan) ||
+      (clean.gstin && clean.pan && clean.gstin.slice(2, 12) !== clean.pan
+        ? `The PAN inside the GSTIN (${clean.gstin.slice(2, 12)}) does not match the PAN field (${clean.pan}).` : '') ||
+      (clean.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(clean.ifsc)
+        ? 'IFSC must be 11 characters: 4 letters, 0, then 6 letters/digits (e.g. ICIC0001234).' : '') ||
+      (clean.pincode && !/^[1-9][0-9]{5}$/.test(clean.pincode) ? 'Pincode must be 6 digits.' : '');
+    if (problem) {
+      setMessage(problem);
+      return;
+    }
+
     try {
       setSaving(true);
       setMessage('');
 
-      await updateCompany(form);
+      await updateCompany(clean);
 
       setMessage('Company details saved successfully.');
       setEditing(false);

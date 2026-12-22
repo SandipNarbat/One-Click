@@ -6,13 +6,14 @@
 
 .ml-page {
   --ml-topbar: 68px;          /* height of the app's top bar; adjust if page scrolls or leaves a gap */
-  --ml-border: #e2e8f0;
-  --ml-line: #f1f5f9;
-  --ml-head-bg: #f8fafc;
-  --ml-text: #0f172a;
-  --ml-muted: #64748b;
-  --ml-accent: #2563eb;
-  --ml-accent-soft: #eff6ff;
+  /* all from src/theme.css, so dark mode works */
+  --ml-border: var(--border-color);
+  --ml-line: var(--bg-hover);
+  --ml-head-bg: var(--bg-main);
+  --ml-text: var(--text-heading);
+  --ml-muted: var(--text-secondary);
+  --ml-accent: var(--info);
+  --ml-accent-soft: var(--info-soft);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -55,7 +56,7 @@
   min-height: 0;
   height: 34px;               /* same height as the State box beside it */
   padding: 6px 10px;          /* same inner spacing as the other inputs */
-  font-size: 14px;            /* same text size as the other inputs */
+  font-size: max(var(--fs-min), calc(14px * var(--fs-scale)));            /* same text size as the other inputs */
   font-family: inherit;
   resize: vertical;
   box-sizing: border-box;
@@ -63,8 +64,8 @@
 .ml-page .ms-textarea:focus { height: 68px; }   /* grows while typing an address */
 .ml-page .ms-section-divider { margin: 4px 0 8px; }
 
-.ml-form-head { margin-bottom: 10px; font-size: 12.5px; }
-.ml-mode { color: var(--ml-muted); font-weight: 600; }
+.ml-form-head { margin-bottom: 10px; font-size: max(var(--fs-min), calc(12.5px * var(--fs-scale))); }
+.ml-mode { color: var(--ml-muted); font-weight: calc(600 + var(--fw-boost)); }
 .ml-mode-edit {
   color: var(--ml-accent);
   background: var(--ml-accent-soft);
@@ -85,19 +86,19 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 8px 12px;
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #991b1b;
+  border: 1px solid var(--danger-line);
+  background: var(--danger-faint);
+  color: var(--danger-text);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
 }
 .ml-confirm-btns { display: flex; gap: 6px; }
 
 /* Amber variant: "you have unsaved details" */
 .ml-confirm.ml-confirm-warn {
-  border-color: #fde68a;
-  background: #fffbeb;
-  color: #92400e;
+  border-color: var(--warning-line);
+  background: var(--warning-faint);
+  color: var(--warning-text);
 }
 
 /* ── List ── */
@@ -106,7 +107,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--ml-border);
   border-radius: 10px;
   overflow: hidden;
@@ -138,7 +139,7 @@
   border: 0;
   background: transparent;
   color: var(--ml-muted);
-  font-size: 18px;
+  font-size: max(var(--fs-min), calc(18px * var(--fs-scale)));
   line-height: 1;
   cursor: pointer;
   padding: 2px 6px;
@@ -146,7 +147,7 @@
 .ml-search-clear:hover { color: var(--ml-text); }
 
 .ml-count {
-  font-size: 12px;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
   color: var(--ml-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -154,16 +155,16 @@
 
 .ml-table-wrap { flex: 1; min-height: 220px; overflow: auto; }
 
-.ml-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ml-table { width: 100%; border-collapse: collapse; font-size: max(var(--fs-min), calc(13px * var(--fs-scale))); }
 .ml-table thead th {
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--ml-head-bg);
   text-align: left;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #475569;
+  font-size: max(var(--fs-min), calc(11.5px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
+  color: var(--text-btn-secondary);
   padding: 8px 10px;
   border-bottom: 1px solid var(--ml-border);
   white-space: nowrap;
@@ -179,24 +180,24 @@
 }
 .ml-table tbody tr { cursor: pointer; }
 .ml-table tbody tr:hover td { background: var(--ml-head-bg); }
-.ml-table tbody tr.ml-active td { background: #f1f5f9; }
+.ml-table tbody tr.ml-active td { background: var(--bg-hover); }
 .ml-table tbody tr.ml-selected td { background: var(--ml-accent-soft); }
 .ml-table tbody tr.ml-selected td:first-child { box-shadow: inset 3px 0 0 var(--ml-accent); }
 
-.ml-id { color: var(--ml-accent); font-weight: 600; }
-.ml-name { font-weight: 600; }
+.ml-id { color: var(--ml-accent); font-weight: calc(600 + var(--fw-boost)); }
+.ml-name { font-weight: calc(600 + var(--fw-boost)); }
 
 /* Yes / No pill (e.g. Sales Person "Visible") */
 .ml-pill {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: max(var(--fs-min), calc(11.5px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
 }
-.ml-pill-yes { background: #dcfce7; color: #166534; }
-.ml-pill-no  { background: #fee2e2; color: #991b1b; }
-.ml-muted { color: #94a3b8; }
+.ml-pill-yes { background: var(--success-soft); color: var(--success-text); }
+.ml-pill-no  { background: var(--danger-soft); color: var(--danger-text); }
+.ml-muted { color: var(--text-muted); }
 .ml-table th.ml-num,
 .ml-table td.ml-num { text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -204,7 +205,7 @@
   padding: 32px 16px;
   text-align: center;
   color: var(--ml-muted);
-  font-size: 13px;
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
 }
 
 /* ── One screen on desktop: only the list (and the form, if needed) scroll inside ── */

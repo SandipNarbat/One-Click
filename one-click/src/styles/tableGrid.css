@@ -1,0 +1,76 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   src/styles/tableGrid.css — blank table grid on every main table.
+   The client wants tables to look like a ruled sheet whether they have
+   data or not: empty row lines continue below the last real row.
+
+   How: the box that directly holds a main table gets ruled lines as its
+   background (one line every --table-row-h), every row is that same
+   height, and the table itself is opaque — so the lines show only in the
+   empty part below the rows, lined up with them.
+
+   Everything is wrapped in :where() = zero priority: any page that sets
+   its own table height, row height or min-height keeps it.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --table-row-h: calc(36px * var(--fs-scale));
+  --table-min-rows: 6;           /* boxes without their own height show at least this many rows
+                                    (6 fits Purchase Return's fixed 300px table box) */
+}
+
+/* The main data tables (sub-tables inside rows, dialogs and print are left alone) */
+:where(
+  .ms-table, .ml-table, .finance-table, .pa-table, .em-table
+):not(:where(.finance-history-table, .pa-side .pa-table, .pa-side-section .pa-table)) {
+  background-color: var(--bg-card);   /* opaque: lines show only below the rows */
+}
+
+/* Same height for every header and body row, so the empty lines line up */
+:where(.ms-table, .ml-table, .finance-table, .pa-table, .em-table) > :where(thead, tbody, tfoot) > tr {
+  height: var(--table-row-h);
+}
+
+/* The box that holds a main table: ruled background + a minimum height */
+:where(*):has(> :where(.ms-table, .ml-table, .finance-table, .pa-table, .em-table):not(:where(.finance-history-table))):not(:where(.pa-side, .pa-side-section, .pa-side-scroll, td, th)) {
+  min-height: calc(var(--table-row-h) * var(--table-min-rows));
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--table-row-h) - 1px),
+    var(--grid-line) calc(var(--table-row-h) - 1px),
+    var(--grid-line) var(--table-row-h)
+  );
+  background-attachment: local;       /* lines move with the rows when scrolling */
+}
+
+/* "No records" rows: exactly 3 rows tall, so the lines below stay lined up */
+/* normal priority on purpose: masterStyles.css gives .ms-empty 48px padding */
+.ms-table td.ms-empty,
+.ml-table td.ml-empty-cell,
+.pa-table td.pa-empty-cell,
+.em-table td.em-empty-cell {
+  height: calc(var(--table-row-h) * 3);
+  padding-top: 0;
+  padding-bottom: 0;
+  vertical-align: middle;
+}
+:where(.finance-table) :where(td.finance-empty) {
+  height: calc(var(--table-row-h) * 5) !important;
+}
+
+/* Never on paper */
+@media print {
+  :where(*):has(> :where(.ms-table, .ml-table, .finance-table, .pa-table, .em-table)) {
+    background-image: none !important;
+    min-height: 0 !important;
+  }
+}
+
+/* Message rows on Price Adjustment / DOA / Expenses tables */
+.pa-table td.pa-empty-cell,
+.em-table td.em-empty-cell {
+  text-align: center;
+  white-space: normal;
+  color: var(--text-secondary);
+  cursor: default;
+}

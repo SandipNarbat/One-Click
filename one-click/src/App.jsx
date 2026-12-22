@@ -16,6 +16,7 @@ import ServiceCenterMaster from './pages/ServiceCenterMaster';
 // import DOAMaster from './pages/DOAAdjust';
 import PriceDropMaster from './pages/PriceAdjustment';
 import ChangeMaster from './pages/ChangeMaster';
+import ExpenseManager from './pages/ExpenseManager';
 import ReportMaster from './pages/TotalReport';
 import PurchaseMaster from './pages/PurchaseMaster';
 import PurchaseReturn from './pages/PurchaseReturn';
@@ -33,22 +34,22 @@ import CustomerPayment from './pages/CustomerPayment';
 import PaymentReminder from './pages/PaymentReminder';
 import Schemes from './pages/Schemes';
 import DoaReplacement from './pages/DoaReplacement';
+import AppearanceSettings from './pages/AppearanceSettings';
+import { cachedAppearance, onAppearanceChange, saveAppearance } from './theme/appearance';
 
 
 
 
 function App() {
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('theme') || 'light';
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('theme', theme);
-  }, [theme]);
+  // Light/dark comes from the shop's Appearance settings (src/theme/appearance.js),
+  // so this button and the Appearance page always agree.
+  const [theme, setTheme] = useState(() => cachedAppearance().mode);
+  useEffect(() => onAppearanceChange((a) => setTheme(a.mode)), []);
 
   const toggleTheme = () => {
-    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    saveAppearance({ mode: next }).catch(() => { /* already applied on this PC */ });
   };
 
   const navigate = useNavigate();
@@ -92,6 +93,12 @@ function App() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
               <circle cx="12" cy="7" r="4"/>
+            </svg>
+          </button>
+          <button onClick={() => navigate('/settings/appearance')} className="app-nav-btn" title="Appearance (colours, text size)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/>
+              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.96 6.01 17.46 2 12 2z"/>
             </svg>
           </button>
           <button  onClick={() => navigate('/settings/company')} className="app-nav-btn" title="Settings">
@@ -142,6 +149,7 @@ function App() {
           <Route path="/scheme-tracker" element={<Schemes/>} />
           <Route path="/price-adjustment" element={<PriceAdjustmentMaster />} />
           <Route path="/doa-replacement" element={<DoaReplacement />} />
+          <Route path="/expenses" element={<ExpenseManager />} />
 
 
 
@@ -165,6 +173,7 @@ function App() {
           <Route path="/sales/entry/:id?" element={<SalesEntry />} />
 
           <Route path="/settings/company" element={<CompanySettings />} />
+          <Route path="/settings/appearance" element={<AppearanceSettings />} />
 
           {/* <Route path=" /customer-payment" element={<CompanySettings />} /> */}
 

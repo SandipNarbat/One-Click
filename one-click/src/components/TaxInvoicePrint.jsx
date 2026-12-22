@@ -1,7 +1,9 @@
 import React from 'react';
 import './TaxInvoicePrint.css';
+import { GST_STATES, stateCodeFor } from '../utils/gst';
 
-const money = (v) => `₹ ${Number(v || 0).toLocaleString('en-IN', {
+// non-breaking space: ₹ and the amount never split onto two lines
+const money = (v) => `₹\u00a0${Number(v || 0).toLocaleString('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })}`;
@@ -69,6 +71,15 @@ export default function TaxInvoicePrint({
     return a;
   }, { qty: 0, taxable: 0, discount: 0, cgst: 0, sgst: 0, igst: 0, total: 0 });
 
+  // Place of supply: the shop's state for intra-state, the customer's for inter-state
+  const shopCode = String(company.gstin || '').slice(0, 2);
+  const shopState = company.state || GST_STATES[shopCode] || '';
+  const posState = interState ? (form.placeOfSupply || form.customerState || '') : shopState;
+  const posCode = interState
+    ? (String(form.customerGstNo || '').slice(0, 2) || stateCodeFor(posState))
+    : (GST_STATES[shopCode] ? shopCode : stateCodeFor(shopState));
+  const placeOfSupply = posState ? `${posState}${posCode ? ` (${posCode})` : ''}` : '—';
+
   const roundOff = Number((Math.round(totals.total) - totals.total).toFixed(2));
   const grandTotal = Number((totals.total + roundOff).toFixed(2));
 
@@ -82,8 +93,8 @@ export default function TaxInvoicePrint({
 
         <header className="tax-company-header">
           <div>
-            <div className="tax-company-name">{company.name || 'SHREESONYNX '}</div>
-            <div>{company.address || 'Shop No 02,Alpesh Buiding Station Road Mira Bhaynder Contact no: 92939393922 GSTNo: 27AJSHS888HDH8'}</div>
+            <div className="tax-company-name">{company.name || 'SHOP NAME NOT SET — fill in Settings → Company'}</div>
+            {company.address && <div>{company.address}</div>}
             {(company.city || company.state || company.pincode) && (
               <div>{[company.city, company.state, company.pincode].filter(Boolean).join(', ')}</div>
             )}
@@ -113,6 +124,7 @@ export default function TaxInvoicePrint({
             {form.referenceNo && <div><span>Reference No.</span><b>{form.referenceNo}</b></div>}
             {form.orderNo && <div><span>Order No.</span><b>{form.orderNo}</b></div>}
             <div><span>Payment Mode</span><b>{form.paymentType || 'Cash'}</b></div>
+            <div><span>Place of Supply</span><b>{placeOfSupply}</b></div>
             {form.ewayBillNo && <div><span>E-Way Bill No.</span><b>{form.ewayBillNo}</b></div>}
           </div>
         </section>
@@ -170,12 +182,12 @@ export default function TaxInvoicePrint({
               </tr>
             ))}
             {!items.length && (
-              <tr><td colSpan={interState ? 10 : 11} className="empty">No items</td></tr>
+              <tr><td colSpan={interState ? 9 : 10} className="empty">No items</td></tr>
             )}
             <tr className="total-row">
               <td colSpan="3" className="right"><b>Total</b></td>
               <td className="center"><b>{totals.qty}</b></td>
-              <td colSpan={interState ? 5 : 6}></td>
+              <td colSpan={interState ? 4 : 5}></td>
               <td className="right"><b>{money(totals.total)}</b></td>
             </tr>
           </tbody>
@@ -212,7 +224,7 @@ export default function TaxInvoicePrint({
             </div>
           </div>
           <div className="signature">
-            <div>For {company.name || 'SHREESONYNX'}</div>
+            <div>For {company.name || '____________________'}</div>
             <div className="signature-space"></div>
             <b>Authorised Signatory</b>
           </div>

@@ -14,14 +14,14 @@
   border: 1px solid var(--border-color);
 }
 .im-margin-label {
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   color: var(--text-muted);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .im-margin-value {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
 }
 .im-margin-positive {
   color: #4ade80;
@@ -48,9 +48,9 @@
   color: #60a5fa;
 }
 .im-name-cell {
-  font-weight: 600;
+  font-weight: calc(600 + var(--fw-boost));
 }
 .im-imei-cell {
-  font-size: 11px;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
   font-family: monospace;
 }

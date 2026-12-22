@@ -1,0 +1,552 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   src/theme.css — THE ONE PLACE for the ERP's look.
+   Every colour, font size and weight lives here, in a dark and a light
+   version. Pages read these values (var(--name)); change a value here and
+   every page that uses it follows. The Appearance page (Step 6) will
+   override these same names at run time.
+
+   Dark = default (:root). Light = [data-theme="light"] (the navbar toggle).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Shared by both modes: fonts, sizes, weights, shapes ───────────────── */
+:root {
+  /* Font (bundled with the app — works offline) */
+  --font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+
+  /* ── The two knobs for the client's request ──
+     --fs-scale : 1 = original sizes, 1.1 = everything 10% bigger
+     --fw-boost : 0 = original weights, 100 = everything one step bolder
+     --fs-min   : smallest allowed screen text (fixes the old 8–10px text)
+     To go back to the original look: 1 / 0 / 0px.
+     Every font-size / font-weight in the app is written as
+     calc(<size> * var(--fs-scale)) / calc(<weight> + var(--fw-boost)). */
+  --fs-scale: 1.1;    /* client: "a little bigger" (1 = the original sizes)        */
+  --fw-boost: 100;    /* client: "bold"        (0 = the original weights)           */
+  --fs-min: 11px;     /* no screen text smaller than this (0px = no minimum)          */
+
+  /* Named sizes (for new code) */
+  --fs-xs: max(var(--fs-min), calc(11px * var(--fs-scale)));
+  --fs-sm: max(var(--fs-min), calc(12.5px * var(--fs-scale)));
+  --fs-base: max(var(--fs-min), calc(14px * var(--fs-scale)));
+  --fs-md: max(var(--fs-min), calc(15px * var(--fs-scale)));
+  --fs-lg: max(var(--fs-min), calc(17px * var(--fs-scale)));
+  --fs-xl: max(var(--fs-min), calc(20px * var(--fs-scale)));
+  --fs-title: max(var(--fs-min), calc(22px * var(--fs-scale)));
+
+  /* Named weights (for new code) */
+  --fw-normal: calc(400 + var(--fw-boost));
+  --fw-medium: calc(500 + var(--fw-boost));
+  --fw-semibold: calc(600 + var(--fw-boost));
+  --fw-bold: calc(700 + var(--fw-boost));
+  --fw-heavy: calc(800 + var(--fw-boost));
+
+  /* Shapes */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  /* Tables (Step 4 uses these for the blank grid) */
+  --table-row-h: 34px;
+
+  /* Component colours — today's exact values (same in both modes).
+     The Appearance page will let these be changed. */
+  --brand: #4f46e5;            /* Add / Show buttons, focus borders */
+  --brand-contrast: #ffffff;
+  --btn-save: #0891b2;         /* Save button */
+  --btn-delete: #f87171;       /* Delete button outline + text */
+  --table-head-text: #38bdf8;  /* table column headings (masters) */
+  --toast-success: #10b981;
+  --toast-error: #ef4444;
+  --toast-info: #1d4ed8;
+  --badge-blue-bg: #1e3a5f;   --badge-blue-text: #60a5fa;
+  --badge-green-bg: #1a3a2a;  --badge-green-text: #4ade80;
+  --menu-title-from: #551cff; /* Main Menu title gradient */
+  --menu-title-to: #00e1ff;
+  --cyan: #38bdf8;             /* highlighted values (e.g. Purchase Return) */
+  --amount-total: #10b981;     /* grand totals in green */
+}
+
+/* ── DARK (default) — values identical to the old index.css ────────────── */
+:root {
+  color-scheme: dark;
+  --bg-main: #060b17;
+  --bg-shell: #070c18;
+  --bg-sidebar: #0a0f1e;
+  --bg-card: #0d1525;
+  --bg-navbar: #0a0f1e;
+  --bg-footer: #0a0f1e;
+  --bg-input: #070c18;
+  --bg-input-disabled: #060a14;
+
+  --border-color: #1a2236;
+  --border-navbar: #1e293b;
+  --border-button: #243047;
+
+  --text-primary: #cbd5e1;
+  --text-heading: #f1f5f9;
+  --text-secondary: #64748b;
+  --text-muted: #475569;
+
+  --bg-hover: #1e293b;
+  --bg-active: #312e81;
+  --text-active: #a5b4fc;
+  --bg-selected: #162035;
+
+  --bg-btn-secondary: #1a2236;
+  --text-btn-secondary: #94a3b8;
+
+  --scrollbar-track: #0f3eab;
+  --scrollbar-thumb: #526a8d;
+
+  /* New shared colours (used as pages are converted) */
+  --accent: #818cf8;            /* main brand / primary buttons */
+  --accent-contrast: #0b1020;   /* text on an accent background */
+  --accent-soft: #1e1b4b;       /* light accent background      */
+  --success: #4ade80;   --success-soft: #14532d;
+  --warning: #fbbf24;   --warning-soft: #3b2f0b;
+  --danger:  #f87171;   --danger-soft:  #3f1d1d;
+  --info:    #60a5fa;   --info-soft:    #172554;
+
+  --table-head-bg: #0f172a;
+  --table-stripe: #0b1222;
+  --grid-line: #1a2236;
+
+  --success-text: #86efac;
+  --danger-text: #fca5a5;   --danger-line: #7f1d1d;   --danger-faint: #2a1416;
+  --warning-text: #fcd34d;  --warning-line: #78350f;  --warning-faint: #2a2008;
+  --icon-wrap-bg: rgba(255, 255, 255, 0.04);
+  --warning-strong: #fde68a;
+  --surface-1: #111a2e;          /* soft panel background */
+  --sales-line: #3b2a5c;         /* Sales pages: purple-tinted borders */
+  --sales-line-soft: #2a1f40;
+  --sales-hover: #241a38;
+  --sales-shadow: rgba(0, 0, 0, 0.45);
+}
+
+/* ── LIGHT — values identical to the old index.css ─────────────────────── */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-main: #f8fafc;
+  --bg-shell: #f1f5f9;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-navbar: #ffffff;
+  --bg-footer: #ffffff;
+  --bg-input: #f8fafc;
+  --bg-input-disabled: #f1f5f9;
+
+  --border-color: #e2e8f0;
+  --border-navbar: #e2e8f0;
+  --border-button: #cbd5e1;
+
+  --text-primary: #334155;
+  --text-heading: #0f172a;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+
+  --bg-hover: #f1f5f9;
+  --bg-active: #e2e8f0;
+  --text-active: #4f46e5;
+  --bg-selected: #f1f5f9;
+
+  --bg-btn-secondary: #f1f5f9;
+  --text-btn-secondary: #475569;
+
+  --scrollbar-track: #e2e8f0;
+  --scrollbar-thumb: #cbd5e1;
+
+  --accent: #4f46e5;
+  --accent-contrast: #ffffff;
+  --accent-soft: #eef2ff;
+  --success: #15803d;   --success-soft: #dcfce7;
+  --warning: #b45309;   --warning-soft: #fef3c7;
+  --danger:  #dc2626;   --danger-soft:  #fee2e2;
+  --info:    #2563eb;   --info-soft:    #eff6ff;
+
+  --table-head-bg: #f8fafc;
+  --table-stripe: #fbfcfe;
+  --grid-line: #e2e8f0;
+
+  --success-text: #166534;
+  --danger-text: #991b1b;   --danger-line: #fecaca;   --danger-faint: #fef2f2;
+  --warning-text: #92400e;  --warning-line: #fde68a;  --warning-faint: #fffbeb;
+  --icon-wrap-bg: rgba(0, 0, 0, 0.04);
+  --warning-strong: #78350f;
+  --surface-1: #f8f8fb;
+  --sales-line: #e4d4fb;
+  --sales-line-soft: #f4ecfd;
+  --sales-hover: #faf5ff;
+  --sales-shadow: rgba(88, 28, 135, 0.12);
+}
+
+/* ── Sales Entry palette (Counter Sale, Sales Return) ───────────────────────
+   Names: --se-t-<colour> = text use, --se-s-<colour> = background/border use.
+   Light values are the page's original colours; dark values are matched. */
+:root {
+  --se-s-7e22ce: #7e22ce;
+  --se-s-818cf8: #818cf8;
+  --se-s-a797022908: rgba(79,70,229,.08);
+  --se-s-a797022912: rgba(79,70,229,.12);
+  --se-s-a855f7: #a855f7;
+  --se-s-a8828135012: rgba(0, 0, 0, 0.45);
+  --se-s-a8828135055: rgba(88, 28, 135, 0.55);
+  --se-s-c4b5fd: #4c3a8a;
+  --se-s-c7d2fe: #3730a3;
+  --se-s-cbd5e1: #334155;
+  --se-s-cfd0d8: #2b3550;
+  --se-s-d0d0d8: #2b3550;
+  --se-s-d6dce5: #243047;
+  --se-s-d7dee8: #243047;
+  --se-s-d8b4fe: #5b3a8c;
+  --se-s-d8d8e2: #2b3550;
+  --se-s-dbe2ea: #243047;
+  --se-s-e0e7ff: #27245e;
+  --se-s-e2e8f0: #1e293b;
+  --se-s-e4d4fb: #3b2a5c;
+  --se-s-e4e4ec: #2b3550;
+  --se-s-e5e7eb: #1e293b;
+  --se-s-ede9fe: #2a2050;
+  --se-s-eef2ff: #1e1b4b;
+  --se-s-f1f5f9: #162035;
+  --se-s-f4ecfd: #2a1f40;
+  --se-s-f5f3ff: #1e1838;
+  --se-s-f6effe: #241a38;
+  --se-s-f8f8fb: #111a2e;
+  --se-s-f8fafc: #111a2e;
+  --se-s-faf5ff: #1f1632;
+  --se-s-fdba74: #7c2d12;
+  --se-s-fecaca: #7f1d1d;
+  --se-s-fee2e2: #3f1d1d;
+  --se-s-fef2f2: #2a1416;
+  --se-s-fff7ed: #2a1a0a;
+  --se-s-fffdf5: #14182a;
+  --se-s-ffffff: #0d1525;
+  --se-t-047857: #34d399;
+  --se-t-1f2937: #e5e7eb;
+  --se-t-334155: #cbd5e1;
+  --se-t-374151: #e5e7eb;
+  --se-t-4338ca: #a5b4fc;
+  --se-t-475569: #94a3b8;
+  --se-t-4c1d95: #ddd6fe;
+  --se-t-64748b: #94a3b8;
+  --se-t-6b21a8: #d8b4fe;
+  --se-t-6d28d9: #a78bfa;
+  --se-t-7c3aed: #a78bfa;
+  --se-t-7e22ce: #c084fc;
+  --se-t-92400e: #fcd34d;
+  --se-t-94a3b8: #64748b;
+  --se-t-a78bfa: #8b5cf6;
+  --se-t-a855f7: #c084fc;
+  --se-t-c2410c: #fdba74;
+  --se-t-dc2626: #f87171;
+}
+[data-theme="light"] {
+  --se-s-7e22ce: #7e22ce;
+  --se-s-818cf8: #818cf8;
+  --se-s-a797022908: rgba(79,70,229,.08);
+  --se-s-a797022912: rgba(79,70,229,.12);
+  --se-s-a855f7: #a855f7;
+  --se-s-a8828135012: rgba(88, 28, 135, 0.12);
+  --se-s-a8828135055: rgba(88, 28, 135, 0.55);
+  --se-s-c4b5fd: #c4b5fd;
+  --se-s-c7d2fe: #c7d2fe;
+  --se-s-cbd5e1: #cbd5e1;
+  --se-s-cfd0d8: #cfd0d8;
+  --se-s-d0d0d8: #d0d0d8;
+  --se-s-d6dce5: #d6dce5;
+  --se-s-d7dee8: #d7dee8;
+  --se-s-d8b4fe: #d8b4fe;
+  --se-s-d8d8e2: #d8d8e2;
+  --se-s-dbe2ea: #dbe2ea;
+  --se-s-e0e7ff: #e0e7ff;
+  --se-s-e2e8f0: #e2e8f0;
+  --se-s-e4d4fb: #e4d4fb;
+  --se-s-e4e4ec: #e4e4ec;
+  --se-s-e5e7eb: #e5e7eb;
+  --se-s-ede9fe: #ede9fe;
+  --se-s-eef2ff: #eef2ff;
+  --se-s-f1f5f9: #f1f5f9;
+  --se-s-f4ecfd: #f4ecfd;
+  --se-s-f5f3ff: #f5f3ff;
+  --se-s-f6effe: #f6effe;
+  --se-s-f8f8fb: #f8f8fb;
+  --se-s-f8fafc: #f8fafc;
+  --se-s-faf5ff: #faf5ff;
+  --se-s-fdba74: #fdba74;
+  --se-s-fecaca: #fecaca;
+  --se-s-fee2e2: #fee2e2;
+  --se-s-fef2f2: #fef2f2;
+  --se-s-fff7ed: #fff7ed;
+  --se-s-fffdf5: #fffdf5;
+  --se-s-ffffff: #ffffff;
+  --se-t-047857: #047857;
+  --se-t-1f2937: #1f2937;
+  --se-t-334155: #334155;
+  --se-t-374151: #374151;
+  --se-t-4338ca: #4338ca;
+  --se-t-475569: #475569;
+  --se-t-4c1d95: #4c1d95;
+  --se-t-64748b: #64748b;
+  --se-t-6b21a8: #6b21a8;
+  --se-t-6d28d9: #6d28d9;
+  --se-t-7c3aed: #7c3aed;
+  --se-t-7e22ce: #7e22ce;
+  --se-t-92400e: #92400e;
+  --se-t-94a3b8: #94a3b8;
+  --se-t-a78bfa: #a78bfa;
+  --se-t-a855f7: #a855f7;
+  --se-t-c2410c: #c2410c;
+  --se-t-dc2626: #dc2626;
+}
+
+/* ── Purchase palette (Purchase Master) ── light = original colours */
+:root {
+  --pm-s-6366f1: #6366f1;
+  --pm-s-cbd5e1: #334155;
+  --pm-s-f1f5f9: #162035;
+  --pm-s-f59e0b: #f59e0b;
+  --pm-s-fee2e2: #3f1d1d;
+  --pm-s-fef3c7: #3b2f0b;
+  --pm-s-fffbeb: #2a2008;
+  --pm-t-1d4ed8: #93c5fd;
+  --pm-t-92400e: #fcd34d;
+  --pm-t-b45309: #fbbf24;
+  --pm-t-b91c1c: #fca5a5;
+  --pm-t-dc2626: #f87171;
+}
+[data-theme="light"] {
+  --pm-s-6366f1: #6366f1;
+  --pm-s-cbd5e1: #cbd5e1;
+  --pm-s-f1f5f9: #f1f5f9;
+  --pm-s-f59e0b: #f59e0b;
+  --pm-s-fee2e2: #fee2e2;
+  --pm-s-fef3c7: #fef3c7;
+  --pm-s-fffbeb: #fffbeb;
+  --pm-t-1d4ed8: #1d4ed8;
+  --pm-t-92400e: #92400e;
+  --pm-t-b45309: #b45309;
+  --pm-t-b91c1c: #b91c1c;
+  --pm-t-dc2626: #dc2626;
+}
+
+/* ── Payment palette (Customer Payment, Supplier Payment) ── light = original colours */
+:root {
+  --pay-s-7e22ce: #7e22ce;
+  --pay-s-a855f7: #a855f7;
+  --pay-s-a8828135012: rgba(0, 0, 0, 0.45);
+  --pay-s-c4b8a8: #4a4036;
+  --pay-s-d4b896: #5c4a32;
+  --pay-s-dbeafe: #172554;
+  --pay-s-dcfce7: #14532d;
+  --pay-s-e4d4fb: #3b2a5c;
+  --pay-s-e7e0d4: #3a332a;
+  --pay-s-f0ece0: #2e2922;
+  --pay-s-f4ecfd: #2a1f40;
+  --pay-s-faf5ff: #1f1632;
+  --pay-s-fecaca: #7f1d1d;
+  --pay-s-fee2e2: #3f1d1d;
+  --pay-s-fef2f2: #2a1416;
+  --pay-s-fef3c7: #3b2f0b;
+  --pay-s-fffaf3: #1a1610;
+  --pay-s-fffdf9: #15130e;
+  --pay-s-ffffff: #0d1525;
+  --pay-t-166534: #86efac;
+  --pay-t-1e40af: #93c5fd;
+  --pay-t-1f2937: #e5e7eb;
+  --pay-t-4f46e5: #a5b4fc;
+  --pay-t-57534e: #d6d3d1;
+  --pay-t-78716c: #a8a29e;
+  --pay-t-92400e: #fcd34d;
+  --pay-t-991b1b: #fca5a5;
+  --pay-t-a855f7: #c084fc;
+  --pay-t-dc2626: #f87171;
+}
+[data-theme="light"] {
+  --pay-s-7e22ce: #7e22ce;
+  --pay-s-a855f7: #a855f7;
+  --pay-s-a8828135012: rgba(88, 28, 135, 0.12);
+  --pay-s-c4b8a8: #c4b8a8;
+  --pay-s-d4b896: #d4b896;
+  --pay-s-dbeafe: #dbeafe;
+  --pay-s-dcfce7: #dcfce7;
+  --pay-s-e4d4fb: #e4d4fb;
+  --pay-s-e7e0d4: #e7e0d4;
+  --pay-s-f0ece0: #f0ece0;
+  --pay-s-f4ecfd: #f4ecfd;
+  --pay-s-faf5ff: #faf5ff;
+  --pay-s-fecaca: #fecaca;
+  --pay-s-fee2e2: #fee2e2;
+  --pay-s-fef2f2: #fef2f2;
+  --pay-s-fef3c7: #fef3c7;
+  --pay-s-fffaf3: #fffaf3;
+  --pay-s-fffdf9: #fffdf9;
+  --pay-s-ffffff: #ffffff;
+  --pay-t-166534: #166534;
+  --pay-t-1e40af: #1e40af;
+  --pay-t-1f2937: #1f2937;
+  --pay-t-4f46e5: #4f46e5;
+  --pay-t-57534e: #57534e;
+  --pay-t-78716c: #78716c;
+  --pay-t-92400e: #92400e;
+  --pay-t-991b1b: #991b1b;
+  --pay-t-a855f7: #a855f7;
+  --pay-t-dc2626: #dc2626;
+}
+
+/* ── Shared palette (--c-t-* text, --c-s-* backgrounds/borders) ─────────────
+   Used by Schemes, Payment Reminder, Finance Status and later pages.
+   Light = the original colours; dark = matched versions. */
+:root {
+  --c-s-16a34a: #16a34a;
+  --c-s-3544d4: #3544d4;
+  --c-s-4338ca: #4338ca;
+  --c-s-4655e8: #4655e8;
+  --c-s-5b67f1: #5b67f1;
+  --c-s-a5b4fc: #6366f1;
+  --c-s-cbd5e1: #334155;
+  --c-s-d3dae5: #243047;
+  --c-s-dce3ec: #243047;
+  --c-s-dcfce7: #14532d;
+  --c-s-e0e7ff: #27245e;
+  --c-s-e1e7ef: #1e293b;
+  --c-s-e2e8f0: #1e293b;
+  --c-s-e3e8ef: #1e293b;
+  --c-s-eef2f7: #162035;
+  --c-s-eef2ff: #1e1b4b;
+  --c-s-f0fdf4: #052e16;
+  --c-s-f1f5f9: #162035;
+  --c-s-f5f3ff: #1e1838;
+  --c-s-f7f9fc: #111a2e;
+  --c-s-f7f9ff: #141c33;
+  --c-s-f8fafc: #111a2e;
+  --c-s-fafbff: #111a2e;
+  --c-s-fbfcfe: #0f1729;
+  --c-s-fca5a5: #7f1d1d;
+  --c-s-fde68a: #78350f;
+  --c-s-fee2e2: #3f1d1d;
+  --c-s-fef3c7: #3b2f0b;
+  --c-s-ffedd5: #431407;
+  --c-s-fffbeb: #2a2008;
+  --c-s-ffffff: #0d1525;
+  --c-t-047857: #34d399;
+  --c-t-087443: #34d399;
+  --c-t-0f172a: #f1f5f9;
+  --c-t-15803d: #4ade80;
+  --c-t-166534: #86efac;
+  --c-t-172033: #e2e8f0;
+  --c-t-1d4ed8: #93c5fd;
+  --c-t-202938: #f1f5f9;
+  --c-t-263247: #e2e8f0;
+  --c-t-334155: #cbd5e1;
+  --c-t-344054: #cbd5e1;
+  --c-t-3730a3: #a5b4fc;
+  --c-t-3d4cff: #818cf8;
+  --c-t-475467: #94a3b8;
+  --c-t-475569: #94a3b8;
+  --c-t-4f46e5: #a5b4fc;
+  --c-t-5b21b6: #c4b5fd;
+  --c-t-64748b: #94a3b8;
+  --c-t-667085: #94a3b8;
+  --c-t-78350f: #fde68a;
+  --c-t-7d899d: #94a3b8;
+  --c-t-92400e: #fcd34d;
+  --c-t-94a3b8: #64748b;
+  --c-t-98a2b3: #64748b;
+  --c-t-991b1b: #fca5a5;
+  --c-t-9a3412: #fdba74;
+  --c-t-b45309: #fbbf24;
+  --c-t-b54708: #fbbf24;
+  --c-t-b91c1c: #fca5a5;
+  --c-t-d92d20: #f87171;
+  --c-t-dc2626: #f87171;
+}
+[data-theme="light"] {
+  --c-s-16a34a: #16a34a;
+  --c-s-3544d4: #3544d4;
+  --c-s-4338ca: #4338ca;
+  --c-s-4655e8: #4655e8;
+  --c-s-5b67f1: #5b67f1;
+  --c-s-a5b4fc: #a5b4fc;
+  --c-s-cbd5e1: #cbd5e1;
+  --c-s-d3dae5: #d3dae5;
+  --c-s-dce3ec: #dce3ec;
+  --c-s-dcfce7: #dcfce7;
+  --c-s-e0e7ff: #e0e7ff;
+  --c-s-e1e7ef: #e1e7ef;
+  --c-s-e2e8f0: #e2e8f0;
+  --c-s-e3e8ef: #e3e8ef;
+  --c-s-eef2f7: #eef2f7;
+  --c-s-eef2ff: #eef2ff;
+  --c-s-f0fdf4: #f0fdf4;
+  --c-s-f1f5f9: #f1f5f9;
+  --c-s-f5f3ff: #f5f3ff;
+  --c-s-f7f9fc: #f7f9fc;
+  --c-s-f7f9ff: #f7f9ff;
+  --c-s-f8fafc: #f8fafc;
+  --c-s-fafbff: #fafbff;
+  --c-s-fbfcfe: #fbfcfe;
+  --c-s-fca5a5: #fca5a5;
+  --c-s-fde68a: #fde68a;
+  --c-s-fee2e2: #fee2e2;
+  --c-s-fef3c7: #fef3c7;
+  --c-s-ffedd5: #ffedd5;
+  --c-s-fffbeb: #fffbeb;
+  --c-s-ffffff: #ffffff;
+  --c-t-047857: #047857;
+  --c-t-087443: #087443;
+  --c-t-0f172a: #0f172a;
+  --c-t-15803d: #15803d;
+  --c-t-166534: #166534;
+  --c-t-172033: #172033;
+  --c-t-1d4ed8: #1d4ed8;
+  --c-t-202938: #202938;
+  --c-t-263247: #263247;
+  --c-t-334155: #334155;
+  --c-t-344054: #344054;
+  --c-t-3730a3: #3730a3;
+  --c-t-3d4cff: #3d4cff;
+  --c-t-475467: #475467;
+  --c-t-475569: #475569;
+  --c-t-4f46e5: #4f46e5;
+  --c-t-5b21b6: #5b21b6;
+  --c-t-64748b: #64748b;
+  --c-t-667085: #667085;
+  --c-t-78350f: #78350f;
+  --c-t-7d899d: #7d899d;
+  --c-t-92400e: #92400e;
+  --c-t-94a3b8: #94a3b8;
+  --c-t-98a2b3: #98a2b3;
+  --c-t-991b1b: #991b1b;
+  --c-t-9a3412: #9a3412;
+  --c-t-b45309: #b45309;
+  --c-t-b54708: #b54708;
+  --c-t-b91c1c: #b91c1c;
+  --c-t-d92d20: #d92d20;
+  --c-t-dc2626: #dc2626;
+}
+
+/* ── Shared palette, added for dialogs / modals ── */
+:root {
+  --c-s-b91c1c: #b91c1c;
+  --c-s-dc2626: #dc2626;
+  --c-t-1e293b: #e2e8f0;
+}
+[data-theme="light"] {
+  --c-s-b91c1c: #b91c1c;
+  --c-s-dc2626: #dc2626;
+  --c-t-1e293b: #1e293b;
+}
+
+/* ── Shared palette, added for Price Adjustment / DOA / Expenses ── */
+:root {
+  --c-s-f5f7fb: #0b1220;
+  --c-s-fff7e6: #3b2a0b;
+  --c-s-f6d79b: #5c4a1a;
+  --c-s-ecfdf3: #14532d;
+}
+[data-theme="light"] {
+  --c-s-f5f7fb: #f5f7fb;
+  --c-s-fff7e6: #fff7e6;
+  --c-s-f6d79b: #f6d79b;
+  --c-s-ecfdf3: #ecfdf3;
+}
