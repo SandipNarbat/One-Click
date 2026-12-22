@@ -10,8 +10,8 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
   transition: all 0.15s;
   font-family: inherit;
   color: var(--text-muted);
@@ -22,18 +22,18 @@
   border-bottom-color: #38bdf8;
 }
 .ch-tab-header {
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   color: var(--text-muted);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   margin-bottom: 12px;
-  font-weight: 600;
+  font-weight: calc(600 + var(--fw-boost));
 }
 .ch-id-cell {
   color: #60a5fa;
 }
 .ch-name-cell {
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
 }
 .ch-price-cell {
   color: #4ade80;
@@ -42,7 +42,7 @@
   text-align: center;
 }
 .ch-imei-cell {
-  font-size: 11px;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
 }
 .ch-footer-row {
   display: flex;
@@ -54,8 +54,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
-  color: #64748b;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  color: var(--c-t-64748b);
 }
 .ch-start-label-input {
   width: 70px;
@@ -63,9 +63,9 @@
   padding: 5px 8px;
 }
 .ch-total-qty-box {
-  font-size: 13px;
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
   color: #94a3b8;
-  font-weight: 600;
+  font-weight: calc(600 + var(--fw-boost));
   background: var(--bg-input);
   padding: 8px 16px;
   border-radius: 6px;
@@ -73,5 +73,5 @@
 }
 .ch-total-qty-value {
   color: #60a5fa;
-  font-size: 15px;
+  font-size: max(var(--fs-min), calc(15px * var(--fs-scale)));
 }

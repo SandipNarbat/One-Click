@@ -25,16 +25,16 @@
 }
 
 .bb-summary-label {
-  font-size: 10px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 
 .bb-summary-value {
-  font-size: 22px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(22px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
   color: var(--text-heading);
   font-variant-numeric: tabular-nums;
 }
@@ -75,8 +75,8 @@
   display: inline-block;
   padding: 3px 10px;
   border-radius: 6px;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -99,12 +99,12 @@
 /* ── Profit/Loss indicators ───────────────────── */
 .bb-profit {
   color: #10b981;
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
 }
 
 .bb-loss {
   color: #f87171;
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
 }
 
 .bb-na {
@@ -124,8 +124,8 @@
   border-radius: 5px;
   border: none;
   cursor: pointer;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
   letter-spacing: 0.04em;
   font-family: inherit;
   transition: opacity 0.15s;
@@ -203,8 +203,8 @@
 }
 
 .bb-modal-title {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(18px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
   color: var(--text-heading);
 }
 
@@ -216,7 +216,7 @@
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: 16px;
+  font-size: max(var(--fs-min), calc(16px * var(--fs-scale)));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -234,8 +234,8 @@
 }
 
 .bb-form-section-title {
-  font-size: 10px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
   color: var(--text-muted);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -285,22 +285,22 @@
 }
 
 .bb-detail-label {
-  font-size: 10px;
-  font-weight: 600;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
   color: var(--text-muted);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .bb-detail-value {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: max(var(--fs-min), calc(14px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
   color: var(--text-primary);
 }
 
 .bb-detail-value.bb-big {
-  font-size: 18px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(18px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
 }
 
 /* ── Customer search dropdown ─────────────────── */
@@ -326,7 +326,7 @@
 .bb-cust-option {
   padding: 10px 14px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
   color: var(--text-primary);
   border-bottom: 1px solid var(--border-color);
   transition: background 0.1s;
@@ -341,7 +341,7 @@
 }
 
 .bb-cust-option-id {
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   color: var(--text-muted);
   margin-left: 6px;
 }
@@ -354,7 +354,7 @@
   border-radius: 6px;
   background: var(--bg-input);
   border: 1px solid var(--border-color);
-  font-size: 13px;
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
   color: var(--text-primary);
 }
 
@@ -364,7 +364,7 @@
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 14px;
+  font-size: max(var(--fs-min), calc(14px * var(--fs-scale)));
   padding: 0 4px;
 }
 
@@ -403,7 +403,7 @@
 .bb-td-amount {
   /* text-align: right; */
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: calc(600 + var(--fw-boost));
 }
 
 /* Table phone column */

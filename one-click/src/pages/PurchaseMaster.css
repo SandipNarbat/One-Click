@@ -1,3 +1,8 @@
+/* src/pages/PurchaseMaster.css
+   Screen colours come from the "Purchase palette" in src/theme.css; sizes and
+   weights follow the --fs-scale / --fw-boost knobs. The two @media print
+   blocks are unchanged on purpose (paper is white whatever the theme).
+   Semi-transparent grey/indigo borders already suit both modes. */
 /* ============================================================
    PurchaseMaster.css
    Compact single-page Purchase Entry layout
@@ -27,14 +32,14 @@
 
 .ms-page-title {
   margin: 0;
-  font-size: 22px;
+  font-size: max(var(--fs-min), calc(22px * var(--fs-scale)));
   line-height: 1.1;
-  font-weight: 750;
+  font-weight: calc(750 + var(--fw-boost));
 }
 
 .ms-page-subtitle {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
   opacity: .65;
 }
 
@@ -65,14 +70,14 @@
 }
 
 .ms-entry-label {
-  font-size: 8px;
+  font-size: max(var(--fs-min), calc(8px * var(--fs-scale)));
   letter-spacing: .08em;
   opacity: .6;
 }
 
 .ms-entry-value {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
 }
 
 /* ============================================================
@@ -103,9 +108,9 @@
   margin: 0 0 7px;
   padding: 0 0 5px;
   border-bottom: 1px solid rgba(148,163,184,.22);
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   line-height: 1;
-  font-weight: 800;
+  font-weight: calc(800 + var(--fw-boost));
   letter-spacing: .9px;
   text-transform: uppercase;
   opacity: .68;
@@ -137,9 +142,9 @@
 .ms-label {
   display: block;
   margin: 0 0 2px;
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   line-height: 1;
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
   letter-spacing: .5px;
   text-transform: uppercase;
   opacity: .68;
@@ -154,14 +159,14 @@
   padding: 3px 7px;
   border: 1px solid rgba(148,163,184,.35);
   border-radius: 4px;
-  font-size: 11.5px;
+  font-size: max(var(--fs-min), calc(11.5px * var(--fs-scale)));
   line-height: 20px;
   outline: none;
 }
 
 .ms-input:focus,
 .ms-select:focus {
-  border-color: #6366f1;
+  border-color: var(--pm-s-6366f1);
   box-shadow: 0 0 0 2px rgba(99,102,241,.10);
 }
 
@@ -194,11 +199,11 @@
   height: 28px;
   min-height: 28px;
   padding: 0 7px;
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
 }
 
 .pm-idtype-active {
-  border-color: #6366f1 !important;
+  border-color: var(--pm-s-6366f1) !important;
   background: rgba(99,102,241,.12) !important;
 }
 
@@ -224,7 +229,7 @@
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
 }
 
 .pm-summary-label {
@@ -234,13 +239,13 @@
 
 .pm-summary-value {
   text-align: right;
-  font-weight: 650;
+  font-weight: calc(650 + var(--fw-boost));
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .pm-val-discount {
-  color: #dc2626;
+  color: var(--pm-t-dc2626);
 }
 
 .pm-summary-row-input {
@@ -262,17 +267,17 @@
 }
 
 .pm-summary-total .pm-summary-label {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
 }
 
 .pm-summary-total .pm-summary-value {
-  font-size: 16px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(16px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
 }
 
 .pm-val-net {
-  font-weight: 800;
+  font-weight: calc(800 + var(--fw-boost));
 }
 
 /* ============================================================
@@ -297,8 +302,8 @@
   min-height: 28px;
   padding: 0 9px;
   border-radius: 4px;
-  font-size: 10px;
-  font-weight: 750;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
+  font-weight: calc(750 + var(--fw-boost));
   white-space: nowrap;
 }
 
@@ -328,13 +333,13 @@
 }
 
 .ms-table-title {
-  font-size: 12px;
-  font-weight: 750;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  font-weight: calc(750 + var(--fw-boost));
 }
 
 .pm-items-meta {
   margin-left: 6px;
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   opacity: .6;
 }
 
@@ -365,19 +370,19 @@
 }
 
 .pm-item-card-title {
-  font-size: 10px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
   text-transform: uppercase;
   letter-spacing: .5px;
 }
 
 .pm-item-card-amount {
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   opacity: .65;
 }
 
 .pm-item-card-amount strong {
-  font-size: 12px;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
   opacity: 1;
 }
 
@@ -417,9 +422,9 @@
 .pm-item-label {
   display: block;
   margin: 0 0 2px;
-  font-size: 8.5px;
+  font-size: max(var(--fs-min), calc(8.5px * var(--fs-scale)));
   line-height: 1;
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
   letter-spacing: .45px;
   text-transform: uppercase;
   opacity: .68;
@@ -433,7 +438,7 @@
   height: 27px;
   min-height: 27px;
   padding: 3px 6px;
-  font-size: 12px;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
 }
 
 /* ============================================================
@@ -462,8 +467,8 @@
   gap: 3px;
   border: 1px solid rgba(99,102,241,.35);
   border-radius: 4px;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
   cursor: pointer;
 }
 
@@ -481,8 +486,8 @@
   padding: 3px 6px;
   border: 1px solid rgba(148,163,184,.25);
   border-radius: 4px;
-  font-size: 12px;
-  font-weight: 650;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  font-weight: calc(650 + var(--fw-boost));
   white-space: nowrap;
   overflow: hidden;
 }
@@ -500,15 +505,15 @@
   width: 100%;
   min-width: 1080px;
   border-collapse: collapse;
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
 }
 
 .ms-th {
   height: 26px;
   padding: 4px 5px;
   text-align: left;
-  font-size: 8.5px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(8.5px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
   letter-spacing: .35px;
   white-space: nowrap;
   border-bottom: 1px solid rgba(148,163,184,.25);
@@ -517,7 +522,7 @@
 .ms-td {
   height: 27px;
   padding: 4px 5px;
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   white-space: nowrap;
   border-bottom: 1px solid rgba(148,163,184,.12);
 }
@@ -814,15 +819,15 @@
 }
 
 .pm-card-summary .pm-summary-label {
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
   line-height: 1.1;
   white-space: nowrap;
 }
 
 .pm-card-summary .pm-summary-value {
-  font-size: 11px;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
   line-height: 1.1;
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
   text-align: right;
   white-space: nowrap;
 }
@@ -837,7 +842,7 @@
   min-height: 25px !important;
   padding: 2px 6px;
   text-align: right;
-  font-size: 10px;
+  font-size: max(var(--fs-min), calc(10px * var(--fs-scale)));
 }
 
 /* Grand Total occupies the complete bottom row */
@@ -854,13 +859,13 @@
 }
 
 .pm-card-summary .pm-summary-total .pm-summary-label {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
 }
 
 .pm-card-summary .pm-summary-total .pm-summary-value {
-  font-size: 16px;
-  font-weight: 850;
+  font-size: max(var(--fs-min), calc(16px * var(--fs-scale)));
+  font-weight: calc(850 + var(--fw-boost));
 }
 
 /* Make the summary card itself compact */
@@ -1116,9 +1121,9 @@
   overflow-y: auto;
 }
 .pm-imei-count {
-  font-size: 12px;
-  font-weight: 600;
-  color: #1d4ed8;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
+  color: var(--pm-t-1d4ed8);
   margin-right: 4px;
 }
 .pm-imei-chip {
@@ -1126,36 +1131,36 @@
   align-items: center;
   gap: 4px;
   padding: 2px 4px 2px 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--pm-s-cbd5e1);
   border-radius: 12px;
-  background: #f1f5f9;
+  background: var(--pm-s-f1f5f9);
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 12px;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
 }
 .pm-imei-chip button {
   border: none;
   background: transparent;
-  color: #b91c1c;
-  font-size: 14px;
+  color: var(--pm-t-b91c1c);
+  font-size: max(var(--fs-min), calc(14px * var(--fs-scale)));
   line-height: 1;
   cursor: pointer;
   padding: 0 4px;
 }
-.pm-imei-chip button:hover { background: #fee2e2; border-radius: 50%; }
+.pm-imei-chip button:hover { background: var(--pm-s-fee2e2); border-radius: 50%; }
 .pm-scan-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Editing a bill whose phones are partly sold */
-.pm-imei-locked { background: #fef3c7; border-color: #f59e0b; padding-right: 8px; }
-.pm-sold-note { color: #b45309; font-size: 11px; font-weight: 600; }
+.pm-imei-locked { background: var(--pm-s-fef3c7); border-color: var(--pm-s-f59e0b); padding-right: 8px; }
+.pm-sold-note { color: var(--pm-t-b45309); font-size: max(var(--fs-min), calc(11px * var(--fs-scale))); font-weight: calc(600 + var(--fw-boost)); }
 .pm-lock-note {
   display: inline-block;
   margin-left: 10px;
   padding: 1px 8px;
-  border-left: 3px solid #f59e0b;
-  background: #fffbeb;
-  color: #92400e;
-  font-size: 11px;
-  font-weight: 600;
+  border-left: 3px solid var(--pm-s-f59e0b);
+  background: var(--pm-s-fffbeb);
+  color: var(--pm-t-92400e);
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
   border-radius: 3px;
   opacity: 1;
 }
@@ -1215,8 +1220,8 @@
   min-height: 0;
   margin: 0 0 4px;
 }
-.pm-fit .ms-page-title { font-size: 19px; }
-.pm-fit .ms-page-subtitle { margin-top: 1px; font-size: 11px; }
+.pm-fit .ms-page-title { font-size: max(var(--fs-min), calc(19px * var(--fs-scale))); }
+.pm-fit .ms-page-subtitle { margin-top: 1px; font-size: max(var(--fs-min), calc(11px * var(--fs-scale))); }
 
 .pm-fit .pm-card { padding: 6px 9px !important; }
 .pm-fit .pm-section-label { margin-bottom: 5px; padding-bottom: 4px; }
@@ -1233,8 +1238,8 @@
   padding: 2px 8px !important;
   margin: 0 !important;
 }
-.pm-fit .ms-table-title { font-size: 12px; }
-.pm-fit .pm-items-meta strong { font-size: 12px; }
+.pm-fit .ms-table-title { font-size: max(var(--fs-min), calc(12px * var(--fs-scale))); }
+.pm-fit .pm-items-meta strong { font-size: max(var(--fs-min), calc(12px * var(--fs-scale))); }
 .pm-fit .pm-items-list { padding: 4px 6px 5px !important; }
 .pm-fit .pm-item-card { padding: 4px 6px !important; }
 .pm-fit .pm-item-row { gap: 4px; margin-bottom: 3px; }

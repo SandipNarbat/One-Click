@@ -4,7 +4,7 @@
   min-height: 100vh;
   background: transparent;
   padding: 48px 32px;
-  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-family);
   color: var(--text-primary);
   max-width: 1100px;
   margin: 0 auto;
@@ -16,8 +16,8 @@
 }
 
 .masters-title {
-  font-size: 48px;
-  font-weight: 800;
+  font-size: max(var(--fs-min), calc(48px * var(--fs-scale)));
+  font-weight: calc(800 + var(--fw-boost));
   margin: 0 0 12px;
   color: var(--text-heading);
   letter-spacing: 0.08em;
@@ -25,7 +25,7 @@
 }
 
 .masters-subtitle {
-  font-size: 11px;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
   color: var(--text-secondary);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -85,8 +85,8 @@
 }
 
 .masters-label {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
   color: var(--text-primary);
   letter-spacing: 0.08em;
   text-transform: uppercase;

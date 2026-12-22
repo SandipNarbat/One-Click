@@ -81,9 +81,7 @@ export default function PriceAdjustmentHistory({ toast, openId, onOpened }) {
             {loading && <span className="pa-muted">Loading…</span>}
           </div>
           <div className="pa-table-wrap">
-            {error ? <div className="pa-empty">{error}</div> : !rows.length ? (
-              <div className="pa-empty">No price adjustments for these filters.</div>
-            ) : (
+            {(
               <table className="pa-table">
                 <thead><tr>
                   <th>Voucher</th><th>Date</th><th>Type</th><th>Supplier</th><th>Model</th>
@@ -91,7 +89,7 @@ export default function PriceAdjustmentHistory({ toast, openId, onOpened }) {
                   <th>Document</th><th>Status</th>
                 </tr></thead>
                 <tbody>
-                  {rows.map((r) => (
+                  {(error || !rows.length) ? <tr><td className="pa-empty-cell" colSpan={12}>{error || 'No price adjustments for these filters.'}</td></tr> : rows.map((r) => (
                     <tr key={r.id} onClick={() => setSelId(r.id)}
                       className={`${selId === r.id ? 'pa-row-sel' : ''} ${r.status === 'CANCELLED' ? 'pa-row-cancel' : ''}`}>
                       <td><b>{r.voucherNo}</b></td>

@@ -208,6 +208,21 @@ const modules = [
     route: '/user-master',
     color: '#7c6ff7',
   },
+   {
+    id: 'expenses',
+    label: 'Expenses',
+    icon: (
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="6" width="20" height="14" rx="2"/>
+        <path d="M2 10h20"/>
+        <path d="M16 15h2"/>
+        <path d="M6 3h12"/>
+      </svg>
+    ),
+    route: '/expenses',
+    color: '#f59e0b',
+  },
+
   {
     id: 'change-password',
     label: 'Change Password',

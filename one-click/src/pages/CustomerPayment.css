@@ -1,10 +1,13 @@
+/* Colours come from the "Payment palette" in src/theme.css (light = original
+   colours); sizes/weights follow the --fs-scale / --fw-boost knobs. Mid-tone
+   accents and see-through colours already suit both modes. Print blocks unchanged. */
 /* src/pages/CustomerPayment.css */
 
 .cp-header-compact {
   padding: 10px 12px;
-  border: 1px solid #d4b896;
+  border: 1px solid var(--pay-s-d4b896);
   border-radius: 4px;
-  background: #fffaf3;
+  background: var(--pay-s-fffaf3);
   position: relative;
 }
 
@@ -23,20 +26,20 @@
   align-items: center;
   justify-content: space-between;
   padding: 7px 10px;
-  border: 1px solid #c4b8a8;
+  border: 1px solid var(--pay-s-c4b8a8);
   border-radius: 3px;
-  background: #fffdf9;
-  font-size: 13px;
-  font-weight: 600;
+  background: var(--pay-s-fffdf9);
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
 }
 
 .cp-change-btn {
-  font-size: 11px;
-  color: #a855f7;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
+  color: var(--pay-t-a855f7);
   background: none;
   border: none;
   cursor: pointer;
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
   text-decoration: underline;
 }
 
@@ -46,10 +49,10 @@
   right: 12px;
   top: 100%;
   z-index: 20;
-  background: #fff;
-  border: 1px solid #e4d4fb;
+  background: var(--pay-s-ffffff);
+  border: 1px solid var(--pay-s-e4d4fb);
   border-radius: 4px;
-  box-shadow: 0 8px 20px rgba(88, 28, 135, 0.12);
+  box-shadow: 0 8px 20px var(--pay-s-a8828135012);
   max-height: 220px;
   overflow-y: auto;
 }
@@ -59,26 +62,26 @@
   justify-content: space-between;
   padding: 8px 12px;
   cursor: pointer;
-  font-size: 12px;
-  border-bottom: 1px solid #f4ecfd;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  border-bottom: 1px solid var(--pay-s-f4ecfd);
 }
-.cp-customer-row:hover { background: #faf5ff; }
-.cp-cust-name { font-weight: 600; color: #1f2937; }
-.cp-cust-meta { font-size: 10px; color: var(--text-muted); }
+.cp-customer-row:hover { background: var(--pay-s-faf5ff); }
+.cp-cust-name { font-weight: calc(600 + var(--fw-boost)); color: var(--pay-t-1f2937); }
+.cp-cust-meta { font-size: max(var(--fs-min), calc(10px * var(--fs-scale))); color: var(--text-muted); }
 
 /* ── Outstanding summary strip ── */
 .cp-summary-strip {
   display: flex;
-  border: 1px solid #d4b896;
+  border: 1px solid var(--pay-s-d4b896);
   border-radius: 4px;
   overflow: hidden;
-  background: #fff;
+  background: var(--pay-s-ffffff);
 }
 
 .cp-summary-cell {
   flex: 1;
   padding: 10px 14px;
-  border-right: 1px dashed #e7e0d4;
+  border-right: 1px dashed var(--pay-s-e7e0d4);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -86,21 +89,21 @@
 .cp-summary-cell:last-child { border-right: none; }
 
 .cp-summary-label {
-  font-size: 9px;
-  font-weight: 700;
-  color: #78716c;
+  font-size: max(var(--fs-min), calc(9px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
+  color: var(--pay-t-78716c);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .cp-summary-value {
-  font-size: 15px;
-  font-weight: 700;
-  color: #1f2937;
+  font-size: max(var(--fs-min), calc(15px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
+  color: var(--pay-t-1f2937);
 }
 
-.cp-summary-money { color: #a855f7; }
-.cp-summary-warn .cp-summary-value { color: #dc2626; }
+.cp-summary-money { color: var(--pay-t-a855f7); }
+.cp-summary-warn .cp-summary-value { color: var(--pay-t-dc2626); }
 
 /* ── Two-column layout ── */
 .cp-layout {
@@ -125,8 +128,8 @@
 }
 
 .cp-sidebar-box {
-  background: #fff;
-  border: 1px solid #d4b896;
+  background: var(--pay-s-ffffff);
+  border: 1px solid var(--pay-s-d4b896);
   border-radius: 4px;
   padding: 12px;
 }
@@ -139,18 +142,18 @@
 
 .cp-filter-tab {
   padding: 5px 12px;
-  font-size: 11px;
-  font-weight: 600;
-  border: 1px solid #c4b8a8;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
+  border: 1px solid var(--pay-s-c4b8a8);
   border-radius: 3px;
-  background: #fff;
-  color: #57534e;
+  background: var(--pay-s-ffffff);
+  color: var(--pay-t-57534e);
   cursor: pointer;
 }
 
 .cp-filter-tab-active {
-  background: #a855f7;
-  border-color: #7e22ce;
+  background: var(--pay-s-a855f7);
+  border-color: var(--pay-s-7e22ce);
   color: #fff;
 }
 
@@ -160,7 +163,7 @@
   align-items: center;
   gap: 16px;
   padding: 10px 12px;
-  border-bottom: 1px dashed #e7e0d4;
+  border-bottom: 1px dashed var(--pay-s-e7e0d4);
   flex-wrap: wrap;
 }
 
@@ -168,9 +171,9 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #57534e;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  font-weight: calc(600 + var(--fw-boost));
+  color: var(--pay-t-57534e);
   cursor: pointer;
 }
 
@@ -184,25 +187,25 @@
 
 /* ── Grid cells ── */
 .cp-th-check { width: 30px; text-align: center; }
-.cp-inv-no { font-weight: 700; color: #a855f7; }
+.cp-inv-no { font-weight: calc(700 + var(--fw-boost)); color: var(--pay-t-a855f7); }
 .cp-center { text-align: center; }
-.cp-amount { text-align: right; font-weight: 600; }
+.cp-amount { text-align: right; font-weight: calc(600 + var(--fw-boost)); }
 
-.cp-row-selected { background: #faf5ff; }
+.cp-row-selected { background: var(--pay-s-faf5ff); }
 
-.cp-badge-pending { background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; }
-.cp-badge-partial { background: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; }
-.cp-badge-paid     { background: #dcfce7; color: #166534; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; }
-.cp-badge-cancelled { background: #fee2e2; color: #991b1b; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+.cp-badge-pending { background: var(--pay-s-fef3c7); color: var(--pay-t-92400e); padding: 3px 8px; border-radius: 4px; font-size: max(var(--fs-min), calc(10px * var(--fs-scale))); font-weight: calc(700 + var(--fw-boost)); }
+.cp-badge-partial { background: var(--pay-s-dbeafe); color: var(--pay-t-1e40af); padding: 3px 8px; border-radius: 4px; font-size: max(var(--fs-min), calc(10px * var(--fs-scale))); font-weight: calc(700 + var(--fw-boost)); }
+.cp-badge-paid     { background: var(--pay-s-dcfce7); color: var(--pay-t-166534); padding: 3px 8px; border-radius: 4px; font-size: max(var(--fs-min), calc(10px * var(--fs-scale))); font-weight: calc(700 + var(--fw-boost)); }
+.cp-badge-cancelled { background: var(--pay-s-fee2e2); color: var(--pay-t-991b1b); padding: 3px 8px; border-radius: 4px; font-size: max(var(--fs-min), calc(10px * var(--fs-scale))); font-weight: calc(700 + var(--fw-boost)); }
 
 .cp-cancel-link {
-  font-size: 11px;
-  color: #dc2626;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
+  color: var(--pay-t-dc2626);
   background: none;
   border: none;
   cursor: pointer;
   text-decoration: underline;
-  font-weight: 600;
+  font-weight: calc(600 + var(--fw-boost));
 }
 
 /* ── Selected invoices table (sidebar) ── */
@@ -214,8 +217,8 @@
 
 .cp-alloc-table td {
   padding: 5px 2px;
-  font-size: 12px;
-  border-bottom: 1px solid #f0ece0;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  border-bottom: 1px solid var(--pay-s-f0ece0);
   vertical-align: middle;
 }
 
@@ -229,16 +232,16 @@
   width: 20px;
   height: 20px;
   border-radius: 4px;
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #dc2626;
-  font-size: 11px;
+  border: 1px solid var(--pay-s-fecaca);
+  background: var(--pay-s-fef2f2);
+  color: var(--pay-t-dc2626);
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
   cursor: pointer;
   line-height: 1;
 }
 
 .cp-empty-note {
-  font-size: 12px;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
   color: var(--text-muted);
   padding: 10px 0;
   text-align: center;
@@ -250,17 +253,17 @@
   justify-content: space-between;
   align-items: center;
   padding-top: 8px;
-  border-top: 1px solid #e7e0d4;
-  font-size: 13px;
+  border-top: 1px solid var(--pay-s-e7e0d4);
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
 }
 
 .cp-selected-total strong,
 .cp-split-total strong {
-  color: #a855f7;
-  font-size: 15px;
+  color: var(--pay-t-a855f7);
+  font-size: max(var(--fs-min), calc(15px * var(--fs-scale)));
 }
 
-.cp-split-mismatch strong { color: #dc2626; }
+.cp-split-mismatch strong { color: var(--pay-t-dc2626); }
 
 /* ── Payment split rows ── */
 .cp-split-row {
@@ -274,7 +277,7 @@
 .cp-split-mode {
   width: 90px;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
   padding: 4px;
   height: 28px;
 }
@@ -295,16 +298,16 @@
 .cp-split-detail-row .ms-select {
   flex: 1;
   height: 26px;
-  font-size: 11px;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
 }
 
 .cp-add-split-btn {
-  font-size: 11px;
-  color: #a855f7;
+  font-size: max(var(--fs-min), calc(11px * var(--fs-scale)));
+  color: var(--pay-t-a855f7);
   background: none;
   border: none;
   cursor: pointer;
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
   padding: 2px 0 8px;
 }
 
@@ -312,7 +315,7 @@
   width: 100%;
   margin-top: 10px;
   padding: 10px;
-  font-weight: 700;
+  font-weight: calc(700 + var(--fw-boost));
 }
 
 .mb-8 { margin-bottom: 8px; }

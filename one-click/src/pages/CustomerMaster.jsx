@@ -338,12 +338,7 @@ export default function CustomerMaster() {
             </div>
 
             <div className="ml-table-wrap" ref={listRef}>
-              {customers.length === 0 ? (
-                <div className="ml-empty">No customers yet. Fill in the form and press ADD to create the first one.</div>
-              ) : filtered.length === 0 ? (
-                <div className="ml-empty">No customer matches “{search}”. Check the spelling, or search by mobile number.</div>
-              ) : (
-                <table className="ml-table">
+              <table className="ml-table">
                   <thead>
                     <tr>
                       <th>ID</th>
@@ -354,7 +349,11 @@ export default function CustomerMaster() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((c, i) => {
+                    {filtered.length === 0 ? (
+                      <tr><td className="ml-empty-cell ml-empty" colSpan={5}>
+                        {customers.length === 0 ? <>No customers yet. Fill in the form and press ADD to create the first one.</> : <>No customer matches “{search}”. Check the spelling, or search by mobile number.</>}
+                      </td></tr>
+                    ) : filtered.map((c, i) => {
                       const isSel = selected?.id === c.id;
                       const isActive = q && i === activeIdx;
                       return (
@@ -376,7 +375,6 @@ export default function CustomerMaster() {
                     })}
                   </tbody>
                 </table>
-              )}
             </div>
           </section>
         </div>
