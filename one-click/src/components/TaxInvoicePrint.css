@@ -11,8 +11,11 @@
     background: #fff !important;
   }
 
-  body * { visibility: hidden !important; }
-  .tax-print-root, .tax-print-root * { visibility: visible !important; }
+  /* body * { visibility: hidden !important; }
+  .tax-print-root, .tax-print-root * { visibility: visible !important; } */
+  body:has(.tax-print-root) * { visibility: hidden !important; }
+  body:has(.tax-print-root) .tax-print-root,
+  body:has(.tax-print-root) .tax-print-root * { visibility: visible !important; }
 
   .tax-print-root {
     display: block !important;
@@ -140,7 +143,7 @@
   }
 
   .tax-items .sr { width: 8mm; }
-  .tax-items .desc { width: 48mm; }
+  .tax-items .desc { width: 42mm; }   /* was 48mm: CGST/SGST need room for 5-digit tax */
   .tax-items th:nth-child(3) { width: 17mm; }
   .tax-items th:nth-child(4) { width: 11mm; }
   .tax-items th:nth-child(5) { width: 11mm; }

@@ -9,6 +9,7 @@ import TaxInvoicePrint from '../components/TaxInvoicePrint';
 import { useCompany } from '../components/CompanyContext';
 import '../styles/masterStyles.css';
 import './SalesEntry.css';
+import { balanceTaxToTotal } from '../utils/gst';
 
 // One value per mode — each <option> must have a UNIQUE value, or React
 // saves a different mode than the one the user picked.
@@ -395,6 +396,10 @@ export default function SalesEntry() {
         'price',
         solvedPrice.toFixed(2)
       );
+
+      // The rate above is rounded to paise, so rate × GST% can be a paisa off
+      // the typed total. Make the tax = total − taxable so the bill adds up.
+      updated = balanceTaxToTotal(updated, target);
 
       // Preserve the exact value typed by the user in Final Rate.
       updated.amount = value;

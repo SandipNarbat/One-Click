@@ -1233,3 +1233,49 @@ model DoaLog {
 
   @@map("doa_logs")
 }
+
+// ---------------------------------------------------------
+// EXPENSE MANAGER (standalone — no ledger, stock or ERP link)
+// ---------------------------------------------------------
+model ExpenseCategory {
+  id            Int       @id @default(autoincrement())
+  name          String    @unique
+  defaultAmount Float? // pre-filled when the Quick Add tile is tapped
+  quickAdd      Boolean   @default(true) // show as a Quick Add tile
+  sortOrder     Int       @default(0)
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  expenses      Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id          Int             @id @default(autoincrement())
+  expenseDate DateTime
+  categoryId  Int
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
+  amount      Float
+  paymentMode String // CASH | UPI | BANK | CARD
+  description String?
+  deletedAt   DateTime? // hidden, not erased (can be restored)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([expenseDate])
+  @@index([categoryId])
+  @@map("expenses")
+}
+
+// ---------------------------------------------------------
+// APP SETTINGS (key → JSON). "appearance" holds the look of the
+// whole ERP: mode, text size, boldness, colours, row height.
+// Stored in the database so every PC in the shop looks the same.
+// ---------------------------------------------------------
+model AppSetting {
+  key       String   @id
+  value     String // JSON text
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}

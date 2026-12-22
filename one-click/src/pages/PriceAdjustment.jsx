@@ -197,6 +197,14 @@ function AdjustmentEntry({ toast, onSaved }) {
     } finally { setSaving(false); }
   };
 
+  // Message shown as a row inside the table (headings always visible)
+  const emptyMsg = !ready
+    ? (isCost ? 'Choose the supplier, model and effective date to see the eligible IMEIs.' : 'Choose the model to see its unsold stock.')
+    : loading ? 'Loading…'
+      : loadError ? loadError
+        : !rows.length ? (isCost ? `No ${model} from ${supplierName} was in stock on ${fmtDate(effectiveDate)}.` : `No unsold ${model} in stock.`)
+          : !shown.length ? 'Nothing matches the search.' : '';
+
   const modeLabel = MODES.find((m) => m.id === mode).title;
   const effect = mode === 'PRICE_DROP' ? `You will owe ${supplierName || 'the supplier'} ${rs(calc.total)} less.`
     : `You will owe ${supplierName || 'the supplier'} ${rs(calc.total)} more.`;
@@ -260,22 +268,14 @@ function AdjustmentEntry({ toast, onSaved }) {
             <button className="pa-link" onClick={() => tickAll(false)}>None</button>
           </div>
           <div className="pa-table-wrap">
-            {!ready ? (
-              <div className="pa-empty">{isCost ? 'Choose the supplier, model and effective date to see the eligible IMEIs.' : 'Choose the model to see its unsold stock.'}</div>
-            ) : loading ? (
-              <div className="pa-empty">Loading…</div>
-            ) : loadError ? (
-              <div className="pa-empty">{loadError}</div>
-            ) : !rows.length ? (
-              <div className="pa-empty">{isCost ? `No ${model} from ${supplierName} was in stock on ${fmtDate(effectiveDate)}.` : `No unsold ${model} in stock.`}</div>
-            ) : isCost ? (
+            {isCost ? (
               <table className="pa-table">
                 <thead><tr>
                   <th></th><th>IMEI / Serial</th><th>Bill</th><th>Bill date</th><th>Colour</th><th>Stock</th>
                   <th className="pa-num">Cost now</th><th className="pa-num">New cost</th>
                 </tr></thead>
                 <tbody>
-                  {shown.map((r) => {
+                  {emptyMsg ? <tr><td className="pa-empty-cell" colSpan={8}>{emptyMsg}</td></tr> : shown.map((r) => {
                     const on = ticked.has(r.purchaseImeiId);
                     return (
                       <tr key={r.purchaseImeiId} onClick={() => toggle(r)}
@@ -303,7 +303,7 @@ function AdjustmentEntry({ toast, onSaved }) {
                   <th className="pa-num">Unsold</th><th className="pa-num">Cost</th><th className="pa-num">Selling price now</th><th className="pa-num">New</th>
                 </tr></thead>
                 <tbody>
-                  {shown.map((r) => {
+                  {emptyMsg ? <tr><td className="pa-empty-cell" colSpan={9}>{emptyMsg}</td></tr> : shown.map((r) => {
                     const on = ticked.has(r.purchaseItemId);
                     return (
                       <tr key={r.purchaseItemId} onClick={() => toggle(r)} className={on ? 'pa-row-sel' : 'pa-row-off'}>

@@ -303,11 +303,11 @@ function Cases({ toast, openId, onOpened }) {
       <div className="pa-body">
         <div className="pa-box">
           <div className="pa-table-wrap">
-            {error ? <div className="pa-empty">{error}</div> : !rows.length ? <div className="pa-empty">No DOA cases for these filters.</div> : (
+            {(
               <table className="pa-table">
                 <thead><tr><th>Memo</th><th>Received</th><th>Customer</th><th>Bill</th><th>Model</th><th>Old IMEI</th><th>New IMEI</th><th>Status</th><th>Finance</th><th>Dead phone</th></tr></thead>
                 <tbody>
-                  {rows.map((r) => (
+                  {(error || !rows.length) ? <tr><td className="pa-empty-cell" colSpan={10}>{error || 'No DOA cases for these filters.'}</td></tr> : rows.map((r) => (
                     <tr key={r.id} onClick={() => setSelId(r.id)} className={`${selId === r.id ? 'pa-row-sel' : ''} ${r.status === 'CANCELLED' ? 'pa-row-cancel' : ''}`}>
                       <td><b>{r.memoNo}</b></td><td>{fmtDate(r.receivedDate)}</td><td>{r.customerName}</td><td>{r.invoiceNo}</td><td>{r.model}</td>
                       <td>{r.oldImei}</td><td>{r.newImei || '—'}</td>

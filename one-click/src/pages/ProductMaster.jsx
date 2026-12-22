@@ -1,6 +1,6 @@
 // src/pages/ProductMaster.jsx
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { productAPI } from '../api/axios';
+import { productAPI, companyAPI } from '../api/axios';
 import { readDraft, saveDraft, clearDraft } from '../hooks/useDraft';
 import MasterLayout from '../components/MasterLayout';
 import useEnterNavigation from '../hooks/useEnterNavigation';
@@ -53,6 +53,15 @@ export default function ProductMaster() {
   }, []);
 
   useEffect(() => { loadProducts(); }, [loadProducts]);
+
+  // Organisation = the shop's name from Settings → Company (no hard-coded shop)
+  const [shopName, setShopName] = useState('');
+  useEffect(() => {
+    companyAPI.get().then((res) => {
+      const c = res?.data && typeof res.data === 'object' ? res.data : res;   // wrapped or plain response
+      setShopName(c?.name && c.name !== 'My Company' ? String(c.name).trim() : '');
+    }).catch(() => {});
+  }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (hasDraft) showToast('info', 'Draft restored — you have unsaved changes'); }, []);
@@ -134,7 +143,7 @@ export default function ProductMaster() {
     if (!form.productType)        return showToast('error', 'Product type is required');
     setLoading(true);
     try {
-      await productAPI.create(form);
+      await productAPI.create({ ...form, organisation: form.organisation || shopName });
       showToast('success', 'Product added successfully');
       handleClear(); loadProducts();
     } catch (e) { showToast('error', e.message); }
@@ -145,7 +154,7 @@ export default function ProductMaster() {
     if (!selected) return showToast('error', 'Select a product to update');
     setLoading(true);
     try {
-      await productAPI.update(selected.id, form);
+      await productAPI.update(selected.id, { ...form, organisation: form.organisation || shopName });
       showToast('success', 'Product updated');
       handleClear(); loadProducts();
     } catch (e) { showToast('error', e.message); }
@@ -218,9 +227,12 @@ export default function ProductMaster() {
               <div className="ms-row">
                 <div className="ms-field">
                   <label className="ms-label">ORGANISATION</label>
-                  <select className="ms-select" name="organisation" value={form.organisation} onChange={handleChange}>
-                    <option value="">SHREE SONY NX</option>
-                    <option value="SHREE SONY NX">SHREE SONY NX</option>
+                  <select className="ms-select" name="organisation" value={form.organisation || shopName} onChange={handleChange}>
+                    {shopName
+                      ? <option value={shopName}>{shopName}</option>
+                      : <option value="">Set the shop name in Settings → Company</option>}
+                    {/* keep an older product's value (e.g. typed before) instead of silently changing it */}
+                    {form.organisation && form.organisation !== shopName && <option value={form.organisation}>{form.organisation}</option>}
                   </select>
                 </div>
                 <div className="ms-field">
@@ -385,12 +397,7 @@ export default function ProductMaster() {
             </div>
 
             <div className="ml-table-wrap" ref={listRef}>
-              {products.length === 0 ? (
-                <div className="ml-empty">No products yet. Fill in the form and press ADD to create the first one.</div>
-              ) : filtered.length === 0 ? (
-                <div className="ml-empty">No product matches “{search}”. Try the product code or HSN code.</div>
-              ) : (
-                <table className="ml-table">
+              <table className="ml-table">
                   <thead>
                     <tr>
                       <th>Code</th>
@@ -402,7 +409,11 @@ export default function ProductMaster() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((p, i) => {
+                    {filtered.length === 0 ? (
+                      <tr><td className="ml-empty-cell ml-empty" colSpan={6}>
+                        {products.length === 0 ? <>No products yet. Fill in the form and press ADD to create the first one.</> : <>No product matches “{search}”. Try the product code or HSN code.</>}
+                      </td></tr>
+                    ) : filtered.map((p, i) => {
                       const isSel = selected?.id === p.id;
                       const isActive = q && i === activeIdx;
                       return (
@@ -429,7 +440,6 @@ export default function ProductMaster() {
                     })}
                   </tbody>
                 </table>
-              )}
             </div>
           </section>
         </div>

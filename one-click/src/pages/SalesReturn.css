@@ -1,4 +1,7 @@
-/* src/pages/SalesReturn.css */
+/* src/pages/SalesReturn.css
+   Colours, sizes and weights come from src/theme.css.
+   NOTE: this file imports SalesEntry.css — Sales Return fully follows the
+   theme once SalesEntry.css is converted too. */
 @import './SalesEntry.css';
 
 /* ── Compact header card (same density approach as Sales Entry) ── */
@@ -32,22 +35,22 @@
   top: 100%;
   z-index: 20;
   margin-top: 4px;
-  background: #fff;
-  border: 1px solid #e4d4fb;
+  background: var(--bg-card);
+  border: 1px solid var(--sales-line);
   border-radius: 8px;
-  box-shadow: 0 8px 20px rgba(88, 28, 135, 0.12);
+  box-shadow: 0 8px 20px var(--sales-shadow);
   max-height: 220px;
   overflow-y: auto;
 }
 
 .sr-invoice-match-row {
   padding: 8px 12px;
-  font-size: 12px;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
   cursor: pointer;
-  border-bottom: 1px solid #f4ecfd;
+  border-bottom: 1px solid var(--sales-line-soft);
 }
 
-.sr-invoice-match-row:hover { background: #faf5ff; }
+.sr-invoice-match-row:hover { background: var(--sales-hover); }
 .sr-invoice-match-row:last-child { border-bottom: none; }
 
 /* ── Invoice Amount / Already Returned / Balance banner ── */
@@ -57,19 +60,19 @@
   flex-wrap: wrap;
   margin-top: 12px;
   padding: 10px 14px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  background: var(--warning-faint);
+  border: 1px solid var(--warning-line);
   border-radius: 8px;
-  font-size: 12px;
-  color: #92400e;
+  font-size: max(var(--fs-min), calc(12px * var(--fs-scale)));
+  color: var(--warning-text);
 }
 
-.sr-banner strong { color: #78350f; }
+.sr-banner strong { color: var(--warning-strong); }
 
 /* ── Refund Mode box (sits above the primary action buttons, below
    the totals summary, in the sticky sidebar) ── */
 .sr-refund-box {
-  background: var(--surface-1, #f8f8fb);
+  background: var(--surface-1);
   border-radius: 10px;
   padding: 14px 16px;
   display: flex;

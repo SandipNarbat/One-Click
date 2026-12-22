@@ -4,7 +4,7 @@
   min-height: 100vh;
   background: transparent;
   padding: 32px 24px 48px;
-  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-family);
   color: var(--text-primary);
   max-width: 1100px;
   margin: 0 auto;
@@ -16,10 +16,10 @@
 }
 
 .mm-title {
-  font-size: 40px;
-  font-weight: 700;
+  font-size: max(var(--fs-min), calc(40px * var(--fs-scale)));
+  font-weight: calc(700 + var(--fw-boost));
   margin: 0 0 12px;
-  background: linear-gradient(135deg, #551cff 0%, #00e1ff 100%);
+  background: linear-gradient(135deg, var(--menu-title-from) 0%, var(--menu-title-to) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -27,7 +27,7 @@
 }
 
 .mm-subtitle {
-  font-size: 14px;
+  font-size: max(var(--fs-min), calc(14px * var(--fs-scale)));
   color: var(--text-secondary);
   line-height: 1.6;
   margin: 0;
@@ -70,16 +70,12 @@
   width: 60px;
   height: 60px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-[data-theme="light"] .mm-icon-wrap {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--icon-wrap-bg);   /* light/dark value in theme.css */
 }
 
 .mm-card-label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: max(var(--fs-min), calc(13px * var(--fs-scale)));
+  font-weight: calc(500 + var(--fw-boost));
   color: var(--text-primary);
   line-height: 1.4;
   letter-spacing: 0.01em;

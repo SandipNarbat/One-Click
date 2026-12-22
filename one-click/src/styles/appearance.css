@@ -1,0 +1,14 @@
+/* src/styles/appearance.css — hooks for the Appearance page.
+   Active only when a custom colour is chosen (attribute set on <html>);
+   otherwise the original styles apply untouched. */
+
+/* Top bar colour (text colour is picked automatically for readability) */
+:root[data-navbar-custom] .app-navbar { background: var(--navbar-bg); border-bottom-color: transparent; }
+:root[data-navbar-custom] .app-navbar .app-brand-name,
+:root[data-navbar-custom] .app-navbar .app-nav-btn:not(.app-nav-btn-logout) { color: var(--navbar-text); }
+:root[data-navbar-custom] .app-navbar .app-nav-btn:hover { background: rgba(127, 127, 127, 0.18); color: var(--navbar-text); }
+
+/* Table heading colour, on every main table */
+:root[data-table-head] :where(.ms-table, .ml-table, .finance-table, .pa-table, .em-table) th {
+  color: var(--table-head-user) !important;
+}

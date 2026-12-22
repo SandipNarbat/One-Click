@@ -18,6 +18,7 @@ app.use('/api/doa',              require('./routes/doa'));
 app.use('/api/price-adjustments', require('./routes/priceAdjustment.route'));
 app.use('/api/pricedrop',        require('./routes/pricedrop'));
 app.use('/api/doa-replacements', require('./routes/doaReplacement.route'));
+app.use('/api/appearance', require('./routes/appearance.route'));
 
 app.use('/api/change',           require('./routes/change'));
 app.use('/api/report',           require('./routes/report'));
@@ -32,6 +33,7 @@ app.use('/api/buyback',          require('./routes/buyback.route'));
 app.use('/api/financestatus',    require('./routes/financeStatus.route'));
 app.use('/api/payment-reminder', require('./routes/paymentReminder.route'));
 app.use('/api/schemes',          require('./routes/scheme.route'));
+app.use('/api/expenses',         require('./routes/expense.route'));
 
 
 app.use('/api/sale-returns',      require('./routes/saleReturn.route'));

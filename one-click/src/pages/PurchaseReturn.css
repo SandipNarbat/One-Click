@@ -1,7 +1,12 @@
+/* src/pages/PurchaseReturn.css
+   Screen colours, sizes and weights come from src/theme.css.
+   The DEBIT NOTE PRINT section keeps fixed print colours/sizes on purpose:
+   paper is white whatever the screen theme. */
+
 .pret-section-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #4f46e5;
+  font-size: calc(12px * var(--fs-scale));
+  font-weight: calc(700 + var(--fw-boost));
+  color: var(--brand);
   letter-spacing: 0.04em;
   margin-bottom: 14px;
 }
@@ -9,8 +14,8 @@
 .pret-narrow { min-width: 130px; flex: 0 0 150px; }
 
 .pret-items-meta {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: calc(11px * var(--fs-scale));
+  font-weight: calc(500 + var(--fw-boost));
   color: var(--text-secondary);
   margin-left: 10px;
 }
@@ -35,9 +40,9 @@
 
 .pret-c { text-align: center !important; }
 .pret-r { text-align: right !important; }
-.pret-bold { font-weight: 700; }
-.pret-blue { color: #38bdf8; }
-.pret-sub { color: var(--text-secondary); font-size: 11px; }
+.pret-bold { font-weight: calc(700 + var(--fw-boost)); }
+.pret-blue { color: var(--cyan); }
+.pret-sub { color: var(--text-secondary); font-size: calc(11px * var(--fs-scale)); }
 
 .pret-qty {
   width: 66px;
@@ -65,7 +70,7 @@
   display: flex;
   justify-content: space-between;
   padding: 9px 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--fs-scale));
   color: var(--text-primary);
   border-bottom: 1px dashed var(--border-color);
 }
@@ -77,12 +82,12 @@
   border-top: 2px solid var(--border-color);
   margin-top: 4px;
   padding-top: 12px;
-  font-size: 16px;
-  font-weight: 800;
+  font-size: calc(16px * var(--fs-scale));
+  font-weight: calc(800 + var(--fw-boost));
 }
 
 .pret-sum-total span:first-child { color: var(--text-heading); }
-.pret-sum-total span:last-child { color: #10b981; }
+.pret-sum-total span:last-child { color: var(--amount-total); }
 
 /* ============================================================
    PURCHASE RETURN — COMPACT PAGE SPACING
@@ -109,7 +114,7 @@
 
 .ms-page:has(.pret-section-label) .pret-section-label {
   margin-bottom: 7px !important;
-  font-size: 11px !important;
+  font-size: calc(11px * var(--fs-scale)) !important;
 }
 
 .ms-page:has(.pret-section-label) .ms-row {
@@ -153,13 +158,13 @@
 .ms-page:has(.pret-section-label) .pret-table .ms-th {
   height: 32px !important;
   padding: 5px 7px !important;
-  font-size: 9px !important;
+  font-size: calc(9px * var(--fs-scale)) !important;
 }
 
 .ms-page:has(.pret-section-label) .pret-table .ms-td {
   height: 36px !important;
   padding: 6px 7px !important;
-  font-size: 10px !important;
+  font-size: calc(10px * var(--fs-scale)) !important;
 }
 
 .ms-page:has(.pret-section-label) .pret-qty {
@@ -175,13 +180,13 @@
 
 .ms-page:has(.pret-section-label) .pret-sum-row {
   padding: 6px 0 !important;
-  font-size: 12px !important;
+  font-size: calc(12px * var(--fs-scale)) !important;
 }
 
 .ms-page:has(.pret-section-label) .pret-sum-total {
   margin-top: 3px !important;
   padding-top: 8px !important;
-  font-size: 15px !important;
+  font-size: calc(15px * var(--fs-scale)) !important;
 }
 
 .ms-page:has(.pret-section-label) .ms-action-bar {

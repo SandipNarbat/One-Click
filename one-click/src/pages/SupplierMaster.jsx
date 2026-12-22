@@ -338,12 +338,7 @@ export default function SupplierMaster() {
             </div>
 
             <div className="ml-table-wrap" ref={listRef}>
-              {suppliers.length === 0 ? (
-                <div className="ml-empty">No suppliers yet. Fill in the form and press ADD to create the first one.</div>
-              ) : filtered.length === 0 ? (
-                <div className="ml-empty">No supplier matches “{search}”. Check the spelling, or search by mobile number.</div>
-              ) : (
-                <table className="ml-table">
+              <table className="ml-table">
                   <thead>
                     <tr>
                       <th>ID</th>
@@ -355,7 +350,11 @@ export default function SupplierMaster() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((sup, i) => {
+                    {filtered.length === 0 ? (
+                      <tr><td className="ml-empty-cell ml-empty" colSpan={6}>
+                        {suppliers.length === 0 ? <>No suppliers yet. Fill in the form and press ADD to create the first one.</> : <>No supplier matches “{search}”. Check the spelling, or search by mobile number.</>}
+                      </td></tr>
+                    ) : filtered.map((sup, i) => {
                       const isSel = selected?.id === sup.id;
                       const isActive = q && i === activeIdx;
                       return (
@@ -378,7 +377,6 @@ export default function SupplierMaster() {
                     })}
                   </tbody>
                 </table>
-              )}
             </div>
           </section>
         </div>
