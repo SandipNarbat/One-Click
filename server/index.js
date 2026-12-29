@@ -15,11 +15,8 @@ const rootDir = path.resolve(__dirname, '..');
 const schemaPath = path.join(rootDir, 'prisma', 'schema.prisma');
 
 if (!process.env.DATABASE_URL) {
-    process.env.DATABASE_URL = 'file:./prisma/local.db';
-
-    fs.mkdirSync(
-        path.join(rootDir, 'prisma', 'prisma'),
-        { recursive: true }
+    throw new Error(
+        'DATABASE_URL is not set. For testing, set it to the Neon Postgres connection string (see NEON_TESTING.md).'
     );
 }
 
